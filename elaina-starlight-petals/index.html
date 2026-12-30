@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>伊蕾娜 · 无言之屏 — 交互式网页预览</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-quality="ultra" data-motion="static" data-weather="sunny" data-polish="on" data-backdrop="minimal">
+  <main id="stage" class="stage" aria-label="伊蕾娜 无言之屏 动态壁纸舞台">
+    <!-- 背景媒体层：静态 3D 视差预览图（网页版不加载本地视频，避免 404） -->
+    <div id="media-layer" class="media-layer">
+      <img
+        id="static-img"
+        class="media-item static-img"
+        src="assets/static_gaze.webp"
+        alt="伊蕾娜 魔女之旅 星环斜光紫袍落樱凝眸 预览壁纸"
+        decoding="async"
+      />
+    </div>
+
+    <!-- 天气色调与淡雾云层 -->
+    <div id="weather-tint" class="weather-tint" aria-hidden="true"></div>
+    <div id="fog-layer" class="fog-layer" aria-hidden="true">
+      <div class="fog-band fog-band-a"></div>
+      <div class="fog-band fog-band-b"></div>
+    </div>
+
+    <!-- 暴雨闪电闪光层 -->
+    <div id="lightning-flash" class="lightning-flash" aria-hidden="true"></div>
+
+    <!-- 星环音频脉动光环 + 电影感柔光 -->
+    <div id="ambient-glow" class="ambient-glow" aria-hidden="true"></div>
+    <div id="audio-halo" class="audio-halo" aria-hidden="true">
+      <div class="halo-ring halo-ring-outer"></div>
+      <div class="halo-ring halo-ring-inner"></div>
+    </div>
+
+    <!-- 主特效画布：天气雨雪/落樱/光尘/飞鸟/鼠标星屑尾迹/点击波纹 -->
+    <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- 独立主音频条画布（支持 12 种风格） -->
+    <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+
+    <!-- 电影暗角与桌面护眼压暗 -->
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 右上角状态角标（天气 + 可选 FPS） -->
+    <div id="status-badges" class="status-badges" aria-hidden="true">
+      <div id="weather-badge" class="badge-pill">
+        <span id="weather-icon" class="badge-icon">☀</span>
+        <span id="weather-label" class="badge-text">晴 · 落樱微光</span>
+      </div>
+      <div id="fps-badge" class="badge-pill hidden">
+        <span id="fps-value" class="badge-mono">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- 左侧留白区总信息组件 -->
+    <section id="widget-stage" class="widget-stage" aria-label="桌面信息组件">
+      <div id="widget-root" class="widget-root">
+        <div id="widget-greeting" class="widget-greeting">
+          <span class="greeting-dot" aria-hidden="true"></span>
+          <span id="greeting-text" class="greeting-text">晨风初起 · 启程</span>
+          <span id="greeting-en" class="greeting-en">MORNING BREEZE</span>
+        </div>
+
+        <div id="widget-clock" class="widget-clock">
+          <span id="clock-hm" class="clock-hm">10:18</span>
+          <span id="clock-sec" class="clock-sec">13s</span>
+          <span id="clock-ampm" class="clock-ampm hidden">AM</span>
+        </div>
+
+        <!-- 内嵌迷你音频条（复刻截图 1 时间与日期之间的细密律动条） -->
+        <div id="widget-audio-wrap" class="widget-audio-wrap">
+          <canvas id="mini-audio-canvas" class="mini-audio-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <div id="widget-date" class="widget-date">
+          <span id="date-text" class="date-text">29 DEC 2026</span>
+        </div>
+
+        <div id="widget-week" class="widget-week">
+          <span id="week-text" class="week-text">TUESDAY</span>
+        </div>
+
+        <div class="widget-divider" aria-hidden="true"></div>
+
+        <div id="widget-custom-text" class="widget-custom-text">
+          <p id="custom-text-1" class="custom-text-1">灰之魔女 · 伊蕾娜</p>
+          <p id="custom-text-2" class="custom-text-2">不必理会我，我只是一介旅人罢了。</p>
+        </div>
+
+        <div id="widget-media" class="widget-media hidden">
+          <img id="media-cover" class="media-cover hidden" alt="" />
+          <div class="media-meta">
+            <span class="media-status">
+              <span class="media-dot" aria-hidden="true"></span>
+              <span id="media-state-label">NOW PLAYING</span>
+            </span>
+            <p id="media-title" class="media-title">—</p>
+            <p id="media-artist" class="media-artist"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 网页预览导航与可折叠控制台（默认收起于左上角） -->
+  <div id="preview-dock" class="preview-dock">
+    <div class="preview-bar">
+      <a class="preview-back-pill" href="../" title="返回壁纸预览总站">← 预览总站</a>
+      <button id="hud-toggle" class="hud-pill" type="button" aria-expanded="false" aria-controls="preview-panel" title="展开/收起网页预览控制台">
+        <span class="hud-dot"></span>
+        <span class="hud-title">网页预览控制台</span>
+      </button>
+    </div>
+
+    <aside id="preview-panel" class="hud-panel preview-panel collapsed" aria-label="网页预览控制台">
+      <div class="hud-row">
+        <span class="hud-label">静态姿态（3 款 · 3D 视差）</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="static" data-val="gaze" class="seg-btn active">凝眸</button>
+          <button type="button" data-action="static" data-val="closed" class="seg-btn">闭目</button>
+          <button type="button" data-action="static" data-val="petals" class="seg-btn">樱瓣</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">天气氛围（5 款）</span>
+        <div class="hud-seg hud-seg-5">
+          <button type="button" data-action="weather" data-val="sunny" class="seg-btn active">晴</button>
+          <button type="button" data-action="weather" data-val="rain" class="seg-btn">雨</button>
+          <button type="button" data-action="weather" data-val="rainstorm" class="seg-btn">暴雨</button>
+          <button type="button" data-action="weather" data-val="snow" class="seg-btn">雪</button>
+          <button type="button" data-action="weather" data-val="fog" class="seg-btn">雾</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">音频可视化（12 款）</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="viz" data-val="halo_dense" class="seg-btn active">高密星环</button>
+          <button type="button" data-action="viz" data-val="halo_ring" class="seg-btn">经典星环</button>
+          <button type="button" data-action="viz" data-val="arc_bottom" class="seg-btn">底部圆弧</button>
+          <button type="button" data-action="viz" data-val="wave_ocean" class="seg-btn">流动波浪</button>
+          <button type="button" data-action="viz" data-val="bold_blocks" class="seg-btn">粗线能量</button>
+          <button type="button" data-action="viz" data-val="side_left" class="seg-btn">左侧边屏</button>
+          <button type="button" data-action="viz" data-val="side_right" class="seg-btn">右侧边屏</button>
+          <button type="button" data-action="viz" data-val="dual_sides" class="seg-btn">双侧对称</button>
+          <button type="button" data-action="viz" data-val="top_curtain" class="seg-btn">顶部星幕</button>
+          <button type="button" data-action="viz" data-val="classic_bars" class="seg-btn">底部柱状</button>
+          <button type="button" data-action="viz" data-val="mirror_wave" class="seg-btn">双向波形</button>
+          <button type="button" data-action="viz" data-val="minimal_line" class="seg-btn">极简丝带</button>
+        </div>
+        <button type="button" id="btn-sim-audio" class="seg-btn active">合成演示频谱（开）</button>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">组件样式（无框 / 玻璃）</span>
+        <div class="hud-seg hud-seg-4">
+          <button type="button" data-action="backdrop" data-val="minimal" class="seg-btn active">无框</button>
+          <button type="button" data-action="backdrop" data-val="glass" class="seg-btn">玻璃</button>
+          <button type="button" data-action="backdrop" data-val="shadow" class="seg-btn">暗衬</button>
+          <button type="button" data-action="backdrop" data-val="glow" class="seg-btn">柔光</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">画质与视图</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="quality" data-val="ultra" class="seg-btn active">高清</button>
+          <button type="button" data-action="quality" data-val="balanced" class="seg-btn">流畅</button>
+          <button type="button" data-action="quality" data-val="eco" class="seg-btn">省电</button>
+        </div>
+        <button type="button" id="btn-fullscreen" class="seg-btn">切换全屏</button>
+      </div>
+
+      <p id="hud-hint" class="hud-hint">提示：网页版默认启用轻量 1080p 静态 3D 视差模式并开启合成演示频谱，可实时预览姿态、天气、12 款音频条与组件样式。</p>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

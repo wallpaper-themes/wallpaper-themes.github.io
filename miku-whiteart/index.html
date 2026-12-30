@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>白花十四行诗｜初音于五色光阴中静立 — Five-Hue Sonnet</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-mood="pure_white" data-widget-style="compact_pill" data-quality="ultra">
+  <main id="stage" class="stage" aria-label="白花十四行诗｜初音于五色光阴中静立 动态壁纸舞台">
+    <!-- 统一 16:9 锁定舞台：5 张预调色原生 4K .webp 无损层，纯 GPU opacity 连续融合（零运行时滤镜卡顿） -->
+    <div id="scene-rig" class="scene-rig">
+      <img id="layer-dawn_blue" class="mood-layer miku-breathe" src="assets/miku_01_dawn_blue.webp" alt="清晨 · 朦胧微蓝" decoding="async" />
+      <img id="layer-pure_white" class="mood-layer miku-breathe" src="assets/miku_02_pure_white.webp" alt="朝阳 · 纯白花影" decoding="async" />
+      <img id="layer-golden_yellow" class="mood-layer miku-breathe" src="assets/miku_03_golden_yellow.webp" alt="午后 · 暖阳流金" decoding="async" />
+      <img id="layer-dusk_violet" class="mood-layer miku-breathe" src="assets/miku_04_dusk_violet.webp" alt="暮光 · 紫霞微岚" decoding="async" />
+      <img id="layer-night_blackpurple" class="mood-layer miku-breathe" src="assets/miku_05_night_blackpurple.webp" alt="暗夜 · 黑紫幽月" decoding="async" />
+
+      <!-- 预烘焙离屏粒子层：微蓝晨雾 / 纯白花瓣 / 暖金浮粉 / 暮紫星尘 / 黑紫幽月星屑 -->
+      <canvas id="fx-canvas" class="rig-overlay fx-canvas" aria-hidden="true"></canvas>
+    </div>
+
+    <!-- 10 款高清暗底描边音频频谱画布 -->
+    <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+
+    <!-- 柔和暗角与护眼压暗层 -->
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 左上角极简液态玻璃状态角标 -->
+    <div id="status-badges" class="status-badges" aria-hidden="true">
+      <div id="mood-badge" class="badge-pill liquid-glass-mini">
+        <span id="mood-badge-dot" class="badge-dot"></span>
+        <span id="mood-badge-text" class="badge-text">白艺术 · 朝阳纯白</span>
+        <span id="mode-badge-tag" class="badge-tag">24H GRADIENT</span>
+      </div>
+      <div id="fps-badge" class="badge-pill liquid-glass-mini hidden">
+        <span id="fps-value" class="badge-mono">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- 右上角返回预览总站胶囊 -->
+    <a id="hub-back-pill" class="hub-back-pill liquid-glass-mini" href="../" title="返回壁纸预览总站">← 预览总站</a>
+
+    <!-- 自适应液态玻璃时间与月历组件 -->
+    <section id="widget-stage" class="widget-stage" aria-label="液态玻璃时间与月历组件">
+      <!-- 右侧竖向液态玻璃时间滑轨（12h 半日轨 / 24h 一日轨） -->
+      <div id="time-rail" class="time-rail" aria-hidden="true">
+        <div class="time-rail-track">
+          <div id="time-rail-fill" class="time-rail-fill"></div>
+          <div id="time-rail-dot" class="time-rail-dot"></div>
+        </div>
+        <div id="time-rail-ticks" class="time-rail-ticks"></div>
+      </div>
+
+      <div id="widget-root" class="widget-root">
+        <!-- 默认：放大版液态玻璃紧凑胶囊（随 12h / 24h 竖向滑移，节能模式同样平滑移动） -->
+        <div id="compact-pill-view" class="compact-pill-view liquid-glass">
+          <div class="cp-col cp-left">
+            <span class="cp-eyebrow">TIME</span>
+            <span id="cp-year" class="cp-sub">2026</span>
+            <span id="cp-cycle-tag" class="cp-cycle-tag">24H</span>
+          </div>
+          <div class="cp-divider"></div>
+          <div class="cp-time">
+            <span id="cp-hh">09</span><span class="cp-colon">:</span><span id="cp-mm">55</span><span id="cp-sec" class="cp-sec">00</span>
+          </div>
+          <div class="cp-divider"></div>
+          <div class="cp-col cp-right">
+            <span id="cp-week" class="cp-eyebrow">WED</span>
+            <span id="cp-date" class="cp-sub">12.30</span>
+          </div>
+        </div>
+
+        <!-- 切换视图：液态玻璃卡片（含月历） / 极简无框文字 -->
+        <div id="full-widget-view" class="full-widget-view">
+          <div class="widget-greeting">
+            <span class="greeting-dot" aria-hidden="true"></span>
+            <span id="greeting-text" class="greeting-text">朝阳纯白 · 花影初音</span>
+            <span id="greeting-en" class="greeting-en">PURE WHITE</span>
+          </div>
+
+          <div id="widget-clock" class="widget-clock" data-layout="inline">
+            <div class="clock-main">
+              <span id="clock-hh">09</span><span class="clock-colon">:</span><span id="clock-mm">55</span>
+            </div>
+            <div class="clock-side">
+              <span id="clock-sec" class="clock-sec">00s</span>
+              <span id="clock-ampm" class="clock-ampm hidden">AM</span>
+            </div>
+          </div>
+
+          <div id="widget-audio-wrap" class="widget-audio-wrap">
+            <canvas id="mini-audio-canvas" class="mini-audio-canvas" width="224" height="22" aria-hidden="true"></canvas>
+          </div>
+
+          <div id="widget-date-row" class="widget-date-row">
+            <span id="date-text" class="date-text">2026年12月30日</span>
+            <span class="date-sep">·</span>
+            <span id="week-text" class="week-text">W E D</span>
+          </div>
+
+          <div id="widget-calendar" class="widget-calendar">
+            <div class="cal-header">
+              <span id="cal-title" class="cal-title">2026年12月</span>
+              <span id="cal-phase-mini" class="cal-phase-mini">纯白</span>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="cal-grid" class="cal-grid" role="grid" aria-label="当月日历"></div>
+          </div>
+
+          <div class="widget-divider" aria-hidden="true"></div>
+
+          <div class="widget-custom-text">
+            <p id="custom-text-1" class="custom-text-1">白艺术 · 初音未来</p>
+            <p id="custom-text-2" class="custom-text-2">晨蓝雾白，午金暮紫，静夜黑紫幽月。</p>
+          </div>
+
+          <div id="widget-media" class="widget-media liquid-glass-mini hidden">
+            <img id="media-cover" class="media-cover hidden" alt="" />
+            <div class="media-meta">
+              <span class="media-status">
+                <span class="media-dot" aria-hidden="true"></span>
+                <span id="media-state-label">NOW PLAYING</span>
+              </span>
+              <p id="media-title" class="media-title">—</p>
+              <p id="media-artist" class="media-artist"></p>
+              <div class="media-progress-track">
+                <div id="media-progress-fill" class="media-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部液态玻璃五色切换胶囊 & 可展开 24h 光影时间轴抽屉 -->
+    <aside id="liquid-dock" class="liquid-dock" aria-label="五色时光切换与 24 小时时间轴">
+      <div id="dock-drawer" class="dock-drawer liquid-glass collapsed">
+        <div class="drawer-header">
+          <div class="drawer-title-group">
+            <span class="drawer-spark">✦</span>
+            <span class="drawer-title">五色光阴诗篇 · Five-Hue Sonnet</span>
+            <span id="timeline-readout" class="timeline-readout">实时 · --:--</span>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="btn-mode-auto" type="button" class="mini-pill active" data-mode="auto_24h">24h 渐变</button>
+            <button id="btn-mode-demo" type="button" class="mini-pill" data-mode="demo_cycle">演示轮播</button>
+            <button id="btn-drawer-close" type="button" class="icon-mini-btn" title="收起">▾</button>
+          </div>
+        </div>
+
+        <div class="timeline-wrap">
+          <div id="timeline-track" class="timeline-track" role="slider" aria-label="24 小时五色光影时间轴" aria-valuemin="0" aria-valuemax="24" tabindex="0">
+            <div id="timeline-segments" class="timeline-segments"></div>
+            <div id="timeline-needle" class="timeline-needle">
+              <span id="timeline-needle-label" class="timeline-needle-label">09:55</span>
+            </div>
+          </div>
+          <div class="timeline-ticks">
+            <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
+          </div>
+          <div id="timeline-legend" class="timeline-legend"></div>
+        </div>
+
+        <div class="drawer-controls">
+          <div class="ctrl-group">
+            <span class="ctrl-label">画质档位</span>
+            <div class="seg-mini">
+              <button type="button" data-quality="ultra" class="seg-btn active">高清60</button>
+              <button type="button" data-quality="balanced" class="seg-btn">流畅30</button>
+              <button type="button" data-quality="eco" class="seg-btn">极致省电</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">组件样式</span>
+            <div class="seg-mini">
+              <button type="button" data-widget-style="compact_pill" class="seg-btn active">紧凑胶囊</button>
+              <button type="button" data-widget-style="liquid_glass_card" class="seg-btn">液态卡片</button>
+              <button type="button" data-widget-style="editorial_minimal" class="seg-btn">极简文字</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">滑轨周期</span>
+            <div class="seg-mini">
+              <button type="button" data-cycle="24h" class="seg-btn active">24h 一日轨</button>
+              <button type="button" data-cycle="12h" class="seg-btn">12h 半日轨</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">组件</span>
+            <div class="seg-mini">
+              <button id="btn-toggle-glide" type="button" class="seg-btn active" title="开启=Y轴随真实时间上下滑动（仅X轴可调）；关闭=Y轴自由固定（X/Y均可调）">时间滑移</button>
+              <button id="btn-toggle-calendar" type="button" class="seg-btn active">月历</button>
+              <button id="btn-resume-live" type="button" class="seg-btn hidden">恢复实时</button>
+            </div>
+          </div>
+          <div class="ctrl-group ctrl-pos-row">
+            <span class="ctrl-label">X 左右</span>
+            <input id="slider-pos-x" class="glass-slider" type="range" min="10" max="94" value="90" aria-label="组件左右位置 X" />
+            <span id="label-pos-x" class="ctrl-num">90%</span>
+            <span class="ctrl-label ctrl-label-gap">Y 上下</span>
+            <input id="slider-pos-y" class="glass-slider" type="range" min="12" max="86" value="48" aria-label="组件上下位置 Y" />
+            <span id="label-pos-y" class="ctrl-num">随时间</span>
+          </div>
+        </div>
+        <p class="drawer-hint">提示：5 张原生 4K .webp 离线精调色，零视频解码 / 零滤镜回读 · 拖动时间轴即时预览晨蓝 → 朝阳白 → 暖阳金 → 暮光紫 → 暗夜黑紫</p>
+      </div>
+
+      <div class="dock-bar liquid-glass">
+        <div class="dock-themes" role="tablist" aria-label="五色切换">
+          <button type="button" class="theme-chip" data-mood="dawn_blue" title="清晨 · 朦胧微蓝 (05:00–07:30)">
+            <span class="chip-swatch" style="--sw:#7fb8f0"></span><span>清晨蓝</span>
+          </button>
+          <button type="button" class="theme-chip active" data-mood="pure_white" title="朝阳 · 纯白花影 (07:30–13:30)">
+            <span class="chip-swatch" style="--sw:#f0f4fc"></span><span>朝阳白</span>
+          </button>
+          <button type="button" class="theme-chip" data-mood="golden_yellow" title="午后 · 暖阳流金 (13:30–17:30)">
+            <span class="chip-swatch" style="--sw:#f0c46c"></span><span>暖阳金</span>
+          </button>
+          <button type="button" class="theme-chip" data-mood="dusk_violet" title="暮光 · 紫霞微岚 (17:30–20:00)">
+            <span class="chip-swatch" style="--sw:#b88ce0"></span><span>暮光紫</span>
+          </button>
+          <button type="button" class="theme-chip" data-mood="night_blackpurple" title="暗夜 · 黑紫幽月 (20:00–05:00)">
+            <span class="chip-swatch" style="--sw:#6b42c4"></span><span>暗夜黑紫</span>
+          </button>
+        </div>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <button id="btn-quick-mode" type="button" class="dock-mode-btn" title="切换 24h 渐变 / 演示轮播 / 手动">
+          <span id="dock-mode-text">24h</span>
+        </button>
+        <button id="btn-drawer-toggle" type="button" class="dock-toggle-btn" title="展开/收起五色时光轴">
+          <span class="toggle-icon">◔</span>
+          <span>时间轴</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

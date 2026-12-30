@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kimi · 乐之音 琴 — 网页交互预览</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="studio" data-quality="ultra" data-motion="static" data-polish="on" data-period="night" data-backdrop="minimal" data-video-ready="off">
+  <a id="hub-back-link" class="hub-back-link" href="../" title="返回壁纸预览总站">
+    <span class="hub-back-arrow" aria-hidden="true">←</span>
+    <span>预览总站</span>
+  </a>
+
+  <main id="stage" class="stage" aria-label="Kimi 乐之音 琴 壁纸舞台">
+    <div id="media-layer" class="media-layer">
+      <img
+        id="static-img"
+        class="media-item static-img"
+        src="assets/static.jpg"
+        alt="Kimi 乐之音 琴 静态高清壁纸"
+        decoding="async"
+      />
+      <!-- 网页轻量预览默认静帧模式，不加载 video.webm / video.mp4 以避免 404 -->
+      <video
+        id="bg-video"
+        class="media-item bg-video"
+        muted
+        playsinline
+        preload="none"
+        aria-hidden="true"
+      ></video>
+    </div>
+
+    <div id="time-atmosphere" class="time-atmosphere" aria-hidden="true"></div>
+    <div id="ambient-glow" class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- Kimi 录音室黑胶与棱镜刻度环（拆分为 3 层独立 GPU 合成 SVG，零每帧光栅化） -->
+    <div id="kimi-astrolabe" class="kimi-astrolabe" aria-hidden="true">
+      <svg class="astrolabe-layer astrolabe-spin-slow" viewBox="0 0 480 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="studioRingGrad" x1="40" y1="40" x2="440" y2="440" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#67d5ff" stop-opacity="0.45" />
+            <stop offset="50%" stop-color="#9b8cff" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#c084fc" stop-opacity="0.22" />
+          </linearGradient>
+        </defs>
+        <circle cx="240" cy="240" r="210" stroke="url(#studioRingGrad)" stroke-width="1" stroke-dasharray="6 10" />
+        <circle cx="240" cy="240" r="186" stroke="rgba(155,140,255,0.16)" stroke-width="0.8" />
+        <circle cx="240" cy="240" r="158" stroke="rgba(103,213,255,0.12)" stroke-width="0.7" />
+        <path d="M 240 20 L 240 36 M 240 444 L 240 460 M 20 240 L 36 240 M 444 240 L 460 240" stroke="rgba(132,196,255,0.42)" stroke-width="1.1" />
+      </svg>
+
+      <svg class="astrolabe-layer astrolabe-spin-rev" viewBox="0 0 480 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="240" cy="240" r="134" stroke="rgba(155,140,255,0.18)" stroke-width="0.8" stroke-dasharray="22 12 2 8" />
+        <polygon points="240,198 274,258 206,258" stroke="rgba(155,140,255,0.28)" stroke-width="0.9" fill="rgba(103,213,255,0.03)" />
+      </svg>
+
+      <svg class="astrolabe-layer" viewBox="0 0 480 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <text x="240" y="46" text-anchor="middle" fill="rgba(176,208,255,0.36)" font-family="Cascadia Mono, Consolas, monospace" font-size="8" letter-spacing="3">MOONSHOT // STUDIO</text>
+        <text x="240" y="440" text-anchor="middle" fill="rgba(176,208,255,0.30)" font-family="Cascadia Mono, Consolas, monospace" font-size="7.5" letter-spacing="2.6">K2.5 · ACOUSTIC PRISM</text>
+      </svg>
+    </div>
+
+    <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 主题专属空间信息组件（录音室左侧留白 + 竖向电平饰条 + Kimi 元素） -->
+    <section id="widget-stage" class="widget-stage" aria-label="桌面信息组件">
+      <div id="widget-root" class="widget-root">
+        <div id="widget-greeting" class="widget-greeting">
+          <span class="greeting-dot" aria-hidden="true"></span>
+          <span id="greeting-text" class="greeting-text">银紫排练 · 夜色拾音</span>
+          <span id="greeting-en" class="greeting-en">NIGHT SESSION</span>
+        </div>
+
+        <div id="widget-clock" class="widget-clock">
+          <span id="clock-hm" class="clock-hm">00:00</span>
+          <span id="clock-sec" class="clock-sec">00</span>
+          <span id="clock-ampm" class="clock-ampm hidden">AM</span>
+        </div>
+
+        <div id="widget-date" class="widget-date">
+          <span id="date-main" class="date-main">2026 · 12 · 28</span>
+          <span id="date-sep" class="date-sep" aria-hidden="true">/</span>
+          <span id="date-weekday" class="date-weekday">星期一 · MON</span>
+        </div>
+
+        <div class="widget-divider" aria-hidden="true"></div>
+
+        <!-- 实时天文月相徽章 -->
+        <div id="kimi-moon-phase" class="kimi-moon-phase">
+          <svg id="moon-phase-svg" class="moon-phase-svg" viewBox="0 0 36 36" aria-hidden="true"></svg>
+          <div class="moon-meta">
+            <span class="moon-title-row">
+              <span id="moon-phase-name" class="moon-phase-name">盈凸月</span>
+              <span id="moon-phase-illum" class="moon-phase-illum">74%</span>
+            </span>
+            <span class="moon-caption">MOONSHOT // LUNAR STUDIO</span>
+          </div>
+        </div>
+
+        <div id="widget-custom-text" class="widget-custom-text">
+          <p id="custom-text-line1" class="custom-text-line1">乐之音 · 琴</p>
+          <p id="custom-text-line2" class="custom-text-line2">STUDIO SESSION // LIVE</p>
+        </div>
+
+        <div id="widget-audio-wrap" class="widget-audio-wrap">
+          <canvas id="audio-canvas" class="audio-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <!-- Kimi 月之暗面录音室文化卡片（自动轮换 / 点击切换） -->
+        <div id="kimi-lore-card" class="kimi-lore-card" title="点击切换下一条 Kimi 元素卡片">
+          <div class="lore-header">
+            <span id="lore-tag" class="lore-tag">ORIGIN // 1973</span>
+            <span class="lore-pills">
+              <span class="lore-pill">2M</span>
+              <span class="lore-pill">K2.5</span>
+              <span class="lore-pill">ROCK</span>
+            </span>
+          </div>
+          <p id="lore-title" class="lore-title">Dark Side of the Moon · 摇滚基因</p>
+          <p id="lore-desc" class="lore-desc">源自 Pink Floyd 经典专辑名，把浪漫极客精神写进每一次演奏</p>
+        </div>
+
+        <div id="widget-media" class="widget-media hidden">
+          <img id="media-cover" class="media-cover hidden" alt="" />
+          <div class="media-meta">
+            <span class="media-status">
+              <span id="media-dot" class="media-dot" aria-hidden="true"></span>
+              <span id="media-state-label">NOW PLAYING</span>
+            </span>
+            <p id="media-title" class="media-title">—</p>
+            <p id="media-artist" class="media-artist"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="hud" class="hud" aria-label="网页预览控制台">
+    <div id="hud-panel" class="hud-panel collapsed" role="region" aria-label="预览参数调节">
+      <div class="hud-header">
+        <div class="hud-header-meta">
+          <span class="hud-header-title">Kimi · 乐之音 琴</span>
+          <span class="hud-header-badge">STATIC HD PREVIEW</span>
+        </div>
+        <button id="hud-close" class="hud-close-btn" type="button" title="收起控制台" aria-label="收起控制台">×</button>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">演播室时段氛围</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="period" data-val="auto" class="seg-btn active">实时</button>
+          <button type="button" data-action="period" data-val="0" class="seg-btn">清晨</button>
+          <button type="button" data-action="period" data-val="1" class="seg-btn">白天</button>
+          <button type="button" data-action="period" data-val="2" class="seg-btn">黄昏</button>
+          <button type="button" data-action="period" data-val="3" class="seg-btn">夜晚</button>
+          <button type="button" data-action="period" data-val="4" class="seg-btn">渐变</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <div class="hud-label-row">
+          <span class="hud-label">光影氛围强度</span>
+          <span id="val-atmosphere" class="hud-val">65%</span>
+        </div>
+        <input id="slider-atmosphere" class="hud-slider" type="range" min="0" max="100" value="65" aria-label="光影氛围强度" />
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">组件背景质感</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="backdrop" data-val="minimal" class="seg-btn active">极简无框</button>
+          <button type="button" data-action="backdrop" data-val="glass" class="seg-btn">磨砂玻璃</button>
+          <button type="button" data-action="backdrop" data-val="glow" class="seg-btn">柔光底衬</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">音频与媒体演示</span>
+        <div class="hud-seg">
+          <button type="button" id="btn-demo-audio" class="seg-btn active">合成演示频谱</button>
+          <button type="button" id="btn-demo-media" class="seg-btn">演示媒体卡片</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">画面适配与构图</span>
+        <div class="hud-seg">
+          <button type="button" data-action="fit" data-val="cover" class="seg-btn active">铺满 (Cover)</button>
+          <button type="button" data-action="fit" data-val="contain" class="seg-btn">完整 (Contain)</button>
+        </div>
+        <div class="hud-slider-group">
+          <div class="hud-slider-item">
+            <div class="hud-label-row">
+              <span class="hud-sublabel">缩放</span>
+              <span id="val-zoom" class="hud-val">100%</span>
+            </div>
+            <input id="slider-zoom" class="hud-slider" type="range" min="100" max="135" value="100" aria-label="画面缩放" />
+          </div>
+          <div class="hud-slider-item">
+            <div class="hud-label-row">
+              <span class="hud-sublabel">压暗</span>
+              <span id="val-veil" class="hud-val">0%</span>
+            </div>
+            <input id="slider-veil" class="hud-slider" type="range" min="0" max="45" value="0" aria-label="桌面护眼压暗" />
+          </div>
+        </div>
+        <div class="hud-slider-group">
+          <div class="hud-slider-item">
+            <div class="hud-label-row">
+              <span class="hud-sublabel">水平对焦</span>
+              <span id="val-focus-x" class="hud-val">54%</span>
+            </div>
+            <input id="slider-focus-x" class="hud-slider" type="range" min="0" max="100" value="54" aria-label="水平构图对焦" />
+          </div>
+          <div class="hud-slider-item">
+            <div class="hud-label-row">
+              <span class="hud-sublabel">垂直对焦</span>
+              <span id="val-focus-y" class="hud-val">48%</span>
+            </div>
+            <input id="slider-focus-y" class="hud-slider" type="range" min="0" max="100" value="48" aria-label="垂直构图对焦" />
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">性能画质档位</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="quality" data-val="ultra" class="seg-btn active">高清完美</button>
+          <button type="button" data-action="quality" data-val="balanced" class="seg-btn">流畅省电</button>
+          <button type="button" data-action="quality" data-val="eco" class="seg-btn">极致省电</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <span class="hud-label">组件与视觉元素</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" id="btn-toggle-widget" class="seg-btn active">组件开</button>
+          <button type="button" id="btn-toggle-kimi" class="seg-btn active">星盘开</button>
+          <button type="button" id="btn-toggle-trail" class="seg-btn active">尾迹开</button>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" id="btn-fullscreen" class="seg-btn hud-action-btn">⛶ 全屏预览</button>
+        <button type="button" id="btn-reset-preview" class="seg-btn hud-action-btn">↺ 重置默认</button>
+      </div>
+
+      <p id="hud-hint" class="hud-hint">网页预览默认使用高清静图与实时 Canvas 特效（不请求视频文件）。完整 1080p 60FPS 动态版本请导入 Wallpaper Engine。</p>
+    </div>
+
+    <button id="hud-toggle" class="hud-pill" type="button" aria-expanded="false" aria-controls="hud-panel" title="展开/收起网页预览控制台">
+      <span class="hud-dot"></span>
+      <span class="hud-title">网页预览控制台</span>
+      <span id="hud-chevron" class="hud-chevron" aria-hidden="true">▴</span>
+    </button>
+  </aside>
+
+  <script>
+    window.KIMI_WALLPAPER_CONFIG = {
+      id: 'kimi-yue-zhi-yin-qin',
+      themeVariant: 'studio',
+      title: 'Kimi · 乐之音 琴',
+      defaultFocusX: 54,
+      defaultFocusY: 48,
+      particlePreset: 'studio',
+      accentRgb: '155, 140, 255',
+      secondaryRgb: '103, 213, 255',
+      particleCount: 46,
+      constellationRegion: { minX: 0.02, maxX: 0.44, minY: 0.06, maxY: 0.80 },
+      defaults: {
+        widgetX: 21,
+        widgetY: 35,
+        widgetZ: 0,
+        widgetScale: 100,
+        widgetBackdrop: 'minimal',
+        widgetOpacity: 96,
+        clockFont: 'geometric',
+        clockSize: 76,
+        clockColor: '244, 246, 255',
+        clockSecColor: '155, 140, 255',
+        dateFont: 'mono',
+        dateSize: 16,
+        dateColor: '200, 211, 240',
+        customText1: '乐之音 · 琴',
+        customText2: 'STUDIO SESSION // LIVE',
+        customTextColor: '227, 222, 255',
+        customTextSize: 16,
+        customTextOpacity: 86,
+        mouseTrailColor: '167, 139, 250',
+        mouseTrailSize: 5,
+        kimiElementsOpacity: 88
+      },
+      loreItems: [
+        {
+          tag: 'ORIGIN // 1973',
+          title: 'Dark Side of the Moon · 摇滚基因',
+          desc: '源自 Pink Floyd 经典专辑名，把浪漫极客精神写进每一次演奏'
+        },
+        {
+          tag: 'SESSION // 2M+',
+          title: '长程记忆 · 不断拍的旋律',
+          desc: '二百万字上下文如流畅长笛与连奏贝斯，始终跟住你的灵感节拍'
+        },
+        {
+          tag: 'MODEL // K2.5',
+          title: '原生多模态 · 声画协同',
+          desc: '从代码到旋律、从视觉到推理，让创意在同一间录音室共振'
+        },
+        {
+          tag: 'ROOM // LIVE',
+          title: '以摇滚乐队命名的灵感空间',
+          desc: '致敬 Rolling Stones 与 Led Zeppelin，把深夜排练变成日常'
+        }
+      ],
+      greetings: {
+        dawn: { zh: '晨雾天窗 · 初弦试音', en: 'MORNING SOUNDCHECK' },
+        day: { zh: '清澈监棚 · 昼间录音', en: 'DAYLIGHT STUDIO' },
+        dusk: { zh: '暖钨暮光 · 混音时刻', en: 'AMBER MIXDOWN' },
+        night: { zh: '银紫排练 · 夜色拾音', en: 'NIGHT SESSION' }
+      }
+    };
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kimi · 月下钢琴曲丨月与棱镜 — 在线网页预览</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="prism" data-quality="ultra" data-motion="static" data-video-ready="off" data-polish="on" data-period="night" data-backdrop="minimal">
+  <a href="../" class="preview-back-link" aria-label="返回预览总站">← 预览总站</a>
+
+  <main id="stage" class="stage" aria-label="Kimi 月下钢琴曲 月与棱镜 壁纸舞台">
+    <div id="media-layer" class="media-layer">
+      <img
+        id="static-img"
+        class="media-item static-img"
+        src="assets/static.jpg"
+        alt="Kimi 月下钢琴曲 月与棱镜 高清静态壁纸"
+        decoding="async"
+      />
+      <video
+        id="bg-video"
+        class="media-item bg-video"
+        poster="assets/static.jpg"
+        muted
+        playsinline
+        preload="none"
+        aria-hidden="true"
+      ></video>
+    </div>
+
+    <div id="time-atmosphere" class="time-atmosphere" aria-hidden="true"></div>
+    <div id="ambient-glow" class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- Kimi 天体星盘与玻璃棱镜折射背景（拆分为 3 层独立 GPU 合成 SVG，零每帧光栅化） -->
+    <div id="kimi-astrolabe" class="kimi-astrolabe" aria-hidden="true">
+      <svg class="astrolabe-layer astrolabe-spin-slow" viewBox="0 0 560 560" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="prismRingGrad" x1="70" y1="70" x2="490" y2="490" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#9dc2ff" stop-opacity="0.42" />
+            <stop offset="50%" stop-color="#c084fc" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.36" />
+          </linearGradient>
+        </defs>
+        <circle cx="280" cy="280" r="244" stroke="url(#prismRingGrad)" stroke-width="0.9" stroke-dasharray="3 9" />
+        <circle cx="280" cy="280" r="218" stroke="rgba(164,198,255,0.16)" stroke-width="0.8" />
+        <path d="M 280 28 L 280 42 M 280 518 L 280 532 M 28 280 L 42 280 M 518 280 L 532 280" stroke="rgba(192,216,255,0.45)" stroke-width="1" />
+        <circle cx="280" cy="36" r="2.6" fill="#a8cbff" opacity="0.8" />
+        <circle cx="524" cy="280" r="2.2" fill="#d8b4fe" opacity="0.72" />
+        <circle cx="108" cy="108" r="1.9" fill="#67e8f9" opacity="0.72" />
+      </svg>
+
+      <svg class="astrolabe-layer astrolabe-spin-rev" viewBox="0 0 560 560" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="280" cy="280" r="176" stroke="rgba(192,132,252,0.18)" stroke-width="0.8" stroke-dasharray="18 14 2 10" />
+        <ellipse cx="280" cy="280" rx="228" ry="86" transform="rotate(-24 280 280)" stroke="rgba(122,162,255,0.20)" stroke-width="0.85" />
+        <ellipse cx="280" cy="280" rx="196" ry="64" transform="rotate(19 280 280)" stroke="rgba(192,132,252,0.14)" stroke-width="0.75" stroke-dasharray="4 8" />
+      </svg>
+
+      <svg class="astrolabe-layer" viewBox="0 0 560 560" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="prismBeamCyan" x1="280" y1="280" x2="540" y2="338" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#87d8ff" stop-opacity="0.48" />
+            <stop offset="55%" stop-color="#7aa2ff" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#7aa2ff" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="prismBeamViolet" x1="280" y1="280" x2="540" y2="378" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#c084fc" stop-opacity="0.42" />
+            <stop offset="60%" stop-color="#e879f9" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="prismBeamAmber" x1="280" y1="280" x2="540" y2="296" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde68a" stop-opacity="0.34" />
+            <stop offset="65%" stop-color="#fbbf24" stop-opacity="0.10" />
+            <stop offset="100%" stop-color="#fde68a" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <g opacity="0.82">
+          <line x1="62" y1="306" x2="250" y2="280" stroke="rgba(240,248,255,0.22)" stroke-width="1.1" />
+          <polygon points="282,276 544,284 544,306 286,282" fill="url(#prismBeamAmber)" />
+          <polygon points="284,280 544,320 544,354 284,286" fill="url(#prismBeamCyan)" />
+          <polygon points="282,285 544,364 544,394 278,292" fill="url(#prismBeamViolet)" />
+          <polygon points="280,234 320,304 240,304" stroke="rgba(220,235,255,0.42)" stroke-width="1.15" fill="rgba(122,162,255,0.06)" />
+          <polygon points="280,248 308,296 252,296" stroke="rgba(192,132,252,0.24)" stroke-width="0.8" fill="none" />
+        </g>
+        <text x="280" y="54" text-anchor="middle" fill="rgba(196,216,255,0.40)" font-size="8.5" letter-spacing="3.2">MOONSHOT · ASTROLABE</text>
+        <text x="280" y="514" text-anchor="middle" fill="rgba(196,216,255,0.34)" font-size="8" letter-spacing="2.8">DARK SIDE OF THE MOON · K2.5</text>
+      </svg>
+    </div>
+
+    <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 主题专属空间信息组件（XYZ 景深 + 3D 视差 + Kimi 元素） -->
+    <section id="widget-stage" class="widget-stage" aria-label="桌面信息组件">
+      <div id="widget-root" class="widget-root">
+        <div id="widget-greeting" class="widget-greeting">
+          <span class="greeting-dot" aria-hidden="true"></span>
+          <span id="greeting-text" class="greeting-text">深蓝星夜 · 奏响月华</span>
+          <span id="greeting-en" class="greeting-en">STARLIT NIGHT</span>
+        </div>
+
+        <div id="widget-clock" class="widget-clock">
+          <span id="clock-hm" class="clock-hm">00:00</span>
+          <span id="clock-sec" class="clock-sec">00</span>
+          <span id="clock-ampm" class="clock-ampm hidden">AM</span>
+        </div>
+
+        <div id="widget-date" class="widget-date">
+          <span id="date-main" class="date-main">2026 · 12 · 28</span>
+          <span id="date-sep" class="date-sep" aria-hidden="true">/</span>
+          <span id="date-weekday" class="date-weekday">星期一 · MON</span>
+        </div>
+
+        <div class="widget-divider" aria-hidden="true"></div>
+
+        <!-- 实时天文月相徽章 -->
+        <div id="kimi-moon-phase" class="kimi-moon-phase">
+          <div class="moon-meta">
+            <span class="moon-title-row">
+              <span id="moon-phase-name" class="moon-phase-name">盈凸月</span>
+              <span id="moon-phase-illum" class="moon-phase-illum">74%</span>
+            </span>
+            <span class="moon-caption">MOONSHOT · LUNAR EPHEMERIS</span>
+          </div>
+          <svg id="moon-phase-svg" class="moon-phase-svg" viewBox="0 0 36 36" aria-hidden="true"></svg>
+        </div>
+
+        <div id="widget-custom-text" class="widget-custom-text">
+          <p id="custom-text-line1" class="custom-text-line1">月与棱镜 · 夜曲未央</p>
+          <p id="custom-text-line2" class="custom-text-line2">MOONLIGHT UNDER THE PRISM</p>
+        </div>
+
+        <div id="widget-audio-wrap" class="widget-audio-wrap">
+          <canvas id="audio-canvas" class="audio-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <!-- Kimi 月之暗面文化卡片（自动轮换 / 点击切换） -->
+        <div id="kimi-lore-card" class="kimi-lore-card" title="点击切换下一条 Kimi 元素卡片">
+          <div class="lore-header">
+            <span id="lore-tag" class="lore-tag">ORIGIN · 1973</span>
+            <span class="lore-pills">
+              <span class="lore-pill">2M</span>
+              <span class="lore-pill">K2.5</span>
+              <span class="lore-pill">PRISM</span>
+            </span>
+          </div>
+          <p id="lore-title" class="lore-title">Dark Side of the Moon · 月之暗面</p>
+          <p id="lore-desc" class="lore-desc">致敬 Pink Floyd 1973 经典专辑，以理性棱镜折射浪漫星光</p>
+        </div>
+
+        <div id="widget-media" class="widget-media hidden">
+          <img id="media-cover" class="media-cover hidden" alt="" />
+          <div class="media-meta">
+            <span class="media-status">
+              <span id="media-dot" class="media-dot" aria-hidden="true"></span>
+              <span id="media-state-label">NOW PLAYING</span>
+            </span>
+            <p id="media-title" class="media-title">—</p>
+            <p id="media-artist" class="media-artist"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="hud" class="hud hidden" aria-label="快捷壁纸控制面板">
+    <button id="hud-toggle" class="hud-pill" type="button" title="展开/收起控制面板">
+      <span class="hud-dot"></span>
+      <span class="hud-title">月与棱镜 · 4K</span>
+    </button>
+    <div id="hud-panel" class="hud-panel collapsed">
+      <div class="hud-row">
+        <span class="hud-label">画面模式</span>
+        <div class="hud-seg">
+          <button type="button" data-action="motion" data-val="dynamic" class="seg-btn active">动态视频</button>
+          <button type="button" data-action="motion" data-val="static" class="seg-btn">静帧微动</button>
+        </div>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">性能画质</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" data-action="quality" data-val="ultra" class="seg-btn active">高清完美</button>
+          <button type="button" data-action="quality" data-val="balanced" class="seg-btn">流畅省电</button>
+          <button type="button" data-action="quality" data-val="eco" class="seg-btn">极致省电</button>
+        </div>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">时间氛围预览</span>
+        <div class="hud-seg hud-seg-5">
+          <button type="button" data-action="period" data-val="auto" class="seg-btn active">实时</button>
+          <button type="button" data-action="period" data-val="0" class="seg-btn">清晨</button>
+          <button type="button" data-action="period" data-val="1" class="seg-btn">白天</button>
+          <button type="button" data-action="period" data-val="2" class="seg-btn">黄昏</button>
+          <button type="button" data-action="period" data-val="3" class="seg-btn">夜晚</button>
+          <button type="button" data-action="period" data-val="4" class="seg-btn">渐变</button>
+        </div>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">组件与 Kimi 元素</span>
+        <div class="hud-seg hud-seg-3">
+          <button type="button" id="btn-toggle-widget" class="seg-btn active">组件开</button>
+          <button type="button" id="btn-toggle-kimi" class="seg-btn active">星盘开</button>
+          <button type="button" id="btn-toggle-trail" class="seg-btn active">尾迹开</button>
+        </div>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">视频原声控制</span>
+        <div class="hud-audio">
+          <button id="btn-mute" type="button" class="icon-btn" title="静音 / 取消静音">🔇</button>
+          <input id="slider-volume" type="range" min="0" max="100" value="35" aria-label="音量" />
+          <span id="label-volume" class="vol-num">35%</span>
+        </div>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">画面适配</span>
+        <div class="hud-seg">
+          <button type="button" data-action="fit" data-val="cover" class="seg-btn active">铺满</button>
+          <button type="button" data-action="fit" data-val="contain" class="seg-btn">完整</button>
+        </div>
+      </div>
+      <p id="hud-hint" class="hud-hint"></p>
+    </div>
+  </aside>
+
+  <!-- 网页预览控制台（默认收起为右下角胶囊，通过 wallpaperPropertyListener 实时驱动壁纸状态） -->
+  <aside id="preview-console" class="preview-console" aria-label="网页预览控制台">
+    <div id="pc-panel" class="pc-panel collapsed" role="region" aria-label="预览控制选项">
+      <div class="pc-head">
+        <div class="pc-head-title">
+          <span class="pc-dot" aria-hidden="true"></span>
+          <span>网页预览控制台</span>
+        </div>
+        <span class="pc-badge">STATIC HD</span>
+      </div>
+
+      <div class="pc-group">
+        <div class="pc-label-row">
+          <span class="pc-label">月华时间氛围</span>
+          <span id="pc-mood-label" class="pc-value">实时</span>
+        </div>
+        <div class="pc-grid pc-grid-4">
+          <button type="button" class="pc-btn" data-pc-mood="0">清晨</button>
+          <button type="button" class="pc-btn" data-pc-mood="1">白天</button>
+          <button type="button" class="pc-btn" data-pc-mood="2">黄昏</button>
+          <button type="button" class="pc-btn" data-pc-mood="3">夜晚</button>
+        </div>
+        <div class="pc-grid pc-grid-2">
+          <button type="button" class="pc-btn active" data-pc-mood="auto">实时时间</button>
+          <button type="button" class="pc-btn" data-pc-mood="4">昼夜渐变</button>
+        </div>
+        <label class="pc-slider-row">
+          <span>氛围强度</span>
+          <input id="pc-intensity" type="range" min="0" max="100" value="65" />
+          <span id="pc-intensity-val" class="pc-num">65%</span>
+        </label>
+      </div>
+
+      <div class="pc-group">
+        <span class="pc-label">组件背景质感</span>
+        <div class="pc-grid pc-grid-3">
+          <button type="button" class="pc-btn active" data-pc-backdrop="minimal">极简无框</button>
+          <button type="button" class="pc-btn" data-pc-backdrop="glass">磨砂玻璃</button>
+          <button type="button" class="pc-btn" data-pc-backdrop="glow">柔光底衬</button>
+        </div>
+      </div>
+
+      <div class="pc-group">
+        <span class="pc-label">演示频谱与媒体</span>
+        <div class="pc-grid pc-grid-2">
+          <button type="button" id="pc-btn-demo-audio" class="pc-btn">合成演示频谱</button>
+          <button type="button" id="pc-btn-demo-media" class="pc-btn">示例媒体卡片</button>
+        </div>
+      </div>
+
+      <div class="pc-group">
+        <span class="pc-label">画面构图</span>
+        <div class="pc-grid pc-grid-2">
+          <button type="button" class="pc-btn active" data-pc-fit="cover">铺满 Cover</button>
+          <button type="button" class="pc-btn" data-pc-fit="contain">完整 Contain</button>
+        </div>
+        <label class="pc-slider-row">
+          <span>水平对焦</span>
+          <input id="pc-focus-x" type="range" min="0" max="100" value="34" />
+          <span id="pc-focus-x-val" class="pc-num">34%</span>
+        </label>
+        <label class="pc-slider-row">
+          <span>垂直对焦</span>
+          <input id="pc-focus-y" type="range" min="0" max="100" value="50" />
+          <span id="pc-focus-y-val" class="pc-num">50%</span>
+        </label>
+        <label class="pc-slider-row">
+          <span>画面缩放</span>
+          <input id="pc-zoom" type="range" min="100" max="135" value="100" />
+          <span id="pc-zoom-val" class="pc-num">100%</span>
+        </label>
+      </div>
+
+      <div class="pc-group">
+        <span class="pc-label">元素与互动</span>
+        <div class="pc-grid pc-grid-3">
+          <button type="button" id="pc-btn-widget" class="pc-btn active">组件开</button>
+          <button type="button" id="pc-btn-kimi" class="pc-btn active">星盘开</button>
+          <button type="button" id="pc-btn-trail" class="pc-btn active">尾迹开</button>
+        </div>
+      </div>
+
+      <div class="pc-actions">
+        <button type="button" id="pc-btn-fullscreen" class="pc-btn pc-btn-primary">全屏预览</button>
+        <button type="button" id="pc-btn-reset" class="pc-btn">重置构图</button>
+      </div>
+
+      <p class="pc-note">静态高清预览 · 完整 4K 30FPS WebM 动态原声版见 Wallpaper Engine（project.json 不含镜像选项）</p>
+    </div>
+
+    <button id="pc-toggle" class="pc-toggle" type="button" aria-expanded="false" aria-controls="pc-panel">
+      <span class="pc-dot" aria-hidden="true"></span>
+      <span>网页预览控制台</span>
+    </button>
+  </aside>
+
+  <script>
+    window.KIMI_WEB_PREVIEW = true;
+    window.KIMI_WALLPAPER_CONFIG = {
+      id: 'kimi-moonlight-prism',
+      themeVariant: 'prism',
+      title: 'Kimi · 月下钢琴曲丨月与棱镜',
+      defaultFocusX: 34,
+      defaultFocusY: 50,
+      particlePreset: 'prism',
+      accentRgb: '122, 162, 255',
+      secondaryRgb: '192, 132, 252',
+      particleCount: 52,
+      constellationRegion: { minX: 0.46, maxX: 0.99, minY: 0.04, maxY: 0.72 },
+      defaults: {
+        widgetX: 70,
+        widgetY: 35,
+        widgetZ: 0,
+        widgetScale: 100,
+        widgetBackdrop: 'minimal',
+        widgetOpacity: 96,
+        clockFont: 'serif',
+        clockSize: 78,
+        clockColor: '240, 245, 255',
+        clockSecColor: '156, 192, 255',
+        dateFont: 'clean',
+        dateSize: 17,
+        dateColor: '202, 216, 255',
+        customText1: '月与棱镜 · 夜曲未央',
+        customText2: 'MOONLIGHT UNDER THE PRISM',
+        customTextColor: '219, 232, 255',
+        customTextSize: 16,
+        customTextOpacity: 86,
+        mouseTrailColor: '139, 180, 255',
+        mouseTrailSize: 5,
+        kimiElementsOpacity: 88
+      },
+      loreItems: [
+        {
+          tag: 'ORIGIN · 1973',
+          title: 'Dark Side of the Moon · 月之暗面',
+          desc: '致敬 Pink Floyd 1973 经典专辑，以理性棱镜折射浪漫星光'
+        },
+        {
+          tag: 'CONTEXT · 2M+',
+          title: '二百万字长程无损记忆',
+          desc: '如绵延不断的水晶长笛气息，陪你倾听整本书与整段夜曲'
+        },
+        {
+          tag: 'MODEL · K2 / K2.5',
+          title: '原生多模态棱镜架构',
+          desc: '将文字、旋律、图像与代码拆解折射，化作万象创意'
+        },
+        {
+          tag: 'MELODY · PIANO',
+          title: '月球上的钢琴 · 星海共振',
+          desc: '在静谧无声的月面奏响乐章，让理性逻辑与感性琴声相遇'
+        },
+        {
+          tag: 'AESTHETIC · PRISM',
+          title: '银紫长发与光学棱镜',
+          desc: '一束纯白月光穿过三棱镜，在深蓝天幕铺开温柔光谱'
+        }
+      ],
+      greetings: {
+        dawn: { zh: '破晓微紫 · 月落琴声', en: 'FIRST LIGHT' },
+        day: { zh: '晴空银蓝 · 晨光折射', en: 'SILVER DAYLIGHT' },
+        dusk: { zh: '暮色棱镜 · 余晖成诗', en: 'TWILIGHT PRISM' },
+        night: { zh: '深蓝星夜 · 奏响月华', en: 'STARLIT NIGHT' }
+      }
+    };
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

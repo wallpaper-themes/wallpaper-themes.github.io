@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>灰烬礼拜堂｜天使在无人的教堂歌唱 — Wallpaper Engine</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-quality="ultra" data-chapter="1">
+  <main id="stage" class="stage" aria-label="灰烬礼拜堂动态壁纸舞台">
+    <!-- 统一 16:9 像素锁定舞台 -->
+    <div id="scene-rig" class="scene-rig">
+      <!-- 洁净静态海报回退（Eco 模式及加载瞬态） -->
+      <img
+        id="bg-poster"
+        class="rig-layer bg-poster"
+        src="assets/bg_chapel_poster.webp"
+        alt="灰烬礼拜堂"
+        decoding="async"
+      />
+      <!-- 2K QHD (2560×1440) 60FPS 洁净无缝循环视频（零内嵌文字、零内嵌白线） -->
+      <video
+        id="bg-video"
+        class="rig-layer bg-video"
+        poster="assets/bg_chapel_poster.webp"
+        autoplay
+        loop
+        muted
+        playsinline
+        preload="auto"
+      >
+        <source src="assets/bg_chapel_loop.webm" type="video/webm" />
+      </video>
+      <!-- 圣光白鸽与飘羽画布（位于背景之上、频谱与文字之下） -->
+      <canvas id="dove-canvas" class="rig-layer dove-layer" aria-hidden="true"></canvas>
+      <!-- 柔和暗角与氛围微光（纯 CSS alpha，零全屏滤镜回读） -->
+      <div id="rig-ambient" class="rig-layer rig-ambient" aria-hidden="true"></div>
+    </div>
+
+    <!-- 可选极简时钟（默认关闭，防杂乱） -->
+    <div id="clock-widget" class="clock-widget hidden" aria-hidden="true">
+      <div id="clock-time" class="clock-time">08:47</div>
+      <div id="clock-date" class="clock-date">2026 · 12 · 30</div>
+    </div>
+
+    <!-- 右上暗柱区（可选左上圣光区）：截图卷首语、《光轮拾遗》与外部媒体联动卡片 -->
+    <aside id="lore-panel" class="lore-panel" data-mode="poetic_single" data-backdrop="none" data-pos="right" aria-label="光轮拾遗与视频简介">
+      <div id="lore-epigraph" class="lore-epigraph">
+        <p class="epigraph-quote">“光，向右移了。花，开了。……晚安。”</p>
+        <p class="epigraph-desc">天使甚至忘记了自己曾在等待命令，今天依旧在无声的礼拜堂中度过，不再细数时间。</p>
+      </div>
+
+      <div id="lore-rule" class="lore-rule" aria-hidden="true"></div>
+
+      <div id="lore-chapter-box" class="lore-chapter-box">
+        <div class="lore-chapter-head">
+          <span id="lore-chapter-title" class="lore-chapter-title">— 光轮拾遗 第一章 —</span>
+          <div id="lore-chapter-tabs" class="lore-chapter-tabs">
+            <button type="button" class="lore-tab active" data-ch="1">I</button>
+            <button type="button" class="lore-tab" data-ch="2">II</button>
+          </div>
+        </div>
+        <!-- 极简模式：仅显示当前 1 句诗行 -->
+        <div id="lore-single-verse" class="lore-single-verse">
+          <span id="lore-single-num" class="verse-num">I.</span>
+          <span id="lore-single-text" class="verse-text">即使光芒忘记了你的名字，废墟也会替它铭记。</span>
+        </div>
+        <!-- 书页模式：展开当前章全部 5 句诗行 -->
+        <ol id="lore-verse-list" class="lore-verse-list"></ol>
+      </div>
+
+      <!-- 外部媒体联动卡片（酷狗/酷我/网易云/QQ音乐/Bilibili 等正在播放时按优先级显示） -->
+      <div id="lore-ext-rule" class="lore-rule hidden" aria-hidden="true"></div>
+      <div id="lore-external-box" class="lore-external-box hidden" aria-live="polite">
+        <div class="lore-ext-head">
+          <span id="lore-ext-dot" class="lore-ext-dot" aria-hidden="true"></span>
+          <span id="lore-ext-badge" class="lore-ext-badge">外部媒体 · 正在聆听</span>
+        </div>
+        <div class="lore-ext-body">
+          <img id="lore-ext-thumb" class="lore-ext-thumb hidden" alt="" decoding="async" />
+          <div class="lore-ext-meta">
+            <div id="lore-ext-title" class="lore-ext-title"></div>
+            <div id="lore-ext-artist" class="lore-ext-artist"></div>
+            <div id="lore-ext-progress" class="lore-ext-progress hidden">
+              <div id="lore-ext-progress-fill" class="lore-ext-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 音频条上方曲目文字层（独立开关 / 中日双语同步切换） -->
+    <div id="track-title-layer" class="track-title-layer" aria-live="polite">
+      <div id="track-title-num" class="track-title-num">I · 01 / 07</div>
+      <div id="track-title-main" class="track-title-main">锈迹斑斑的门</div>
+      <div id="track-title-sub" class="track-title-sub">錆 び た 扉</div>
+    </div>
+
+    <!-- 10 款巴洛克×哥特实时音频频谱画布（零 shadowBlur） -->
+    <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+
+    <!-- 右下角可折叠圣堂典藏胶囊（默认收起，保持画面纯净呼吸感） -->
+    <aside id="chapel-dock" class="chapel-dock" aria-label="圣歌播放与光轮拾遗典藏">
+      <div id="dock-drawer" class="dock-drawer collapsed">
+        <div class="drawer-head">
+          <div class="drawer-head-left">
+            <span class="drawer-mark">✦</span>
+            <span class="drawer-title">灰烬礼拜堂 · 圣堂典藏</span>
+          </div>
+          <button id="btn-dock-close" type="button" class="drawer-close" title="收起">▾</button>
+        </div>
+
+        <div class="drawer-tabs" role="tablist">
+          <button type="button" class="dtab active" data-tab="playlist">曲目列表 (7)</button>
+          <button type="button" class="dtab" data-tab="chronicle">光轮拾遗</button>
+        </div>
+
+        <div id="tab-playlist" class="tab-pane">
+          <div class="player-controls">
+            <button id="btn-prev" type="button" class="pbtn" title="上一首">‹</button>
+            <button id="btn-play" type="button" class="pbtn pbtn-main" title="播放/暂停">❚❚</button>
+            <button id="btn-next" type="button" class="pbtn" title="下一首">›</button>
+            <button id="btn-mode" type="button" class="mode-pill" title="切换全曲连播 / 单曲循环 / 静音">全曲连播</button>
+            <span id="player-time" class="player-time">0:00 / 4:50</span>
+          </div>
+          <div class="player-progress"><div id="player-progress-fill" class="player-progress-fill"></div></div>
+          <ul id="dock-track-list" class="dock-track-list"></ul>
+        </div>
+
+        <div id="tab-chronicle" class="tab-pane hidden">
+          <div class="chronicle-epigraph">
+            <p class="ce-quote">“光，向右移了。花，开了。……晚安。”</p>
+            <p class="ce-desc">天使甚至忘记了自己曾在等待命令，今天依旧在无声的礼拜堂中度过，不再细数时间。</p>
+          </div>
+          <div id="chronicle-body" class="chronicle-body"></div>
+        </div>
+
+        <div class="drawer-quick">
+          <button id="quick-viz" type="button" class="qpill active">频谱</button>
+          <button id="quick-title" type="button" class="qpill active">曲名</button>
+          <button id="quick-lore" type="button" class="qpill active">诗行</button>
+          <button id="quick-dove" type="button" class="qpill active">白鸽：动态</button>
+          <button id="quick-media" type="button" class="qpill active">来源：外部优先</button>
+        </div>
+      </div>
+
+      <button id="btn-dock-pill" type="button" class="dock-pill" title="展开圣歌播放与光轮拾遗典藏">
+        <span class="pill-note">♫</span>
+        <span id="pill-track-label" class="pill-label">I · 锈迹斑斑的门</span>
+        <span class="pill-caret">▴</span>
+      </button>
+    </aside>
+
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 仅普通浏览器预览时可见（Wallpaper Engine 内自动彻底隐藏） -->
+    <aside id="preview-ui" class="preview-ui hidden" aria-label="网页预览控制台">
+      <div class="preview-fab-row">
+        <button id="btn-preview-toggle" type="button" class="preview-fab" title="打开网页预览设置面板">⚙ 网页预览</button>
+        <a id="hub-back-pill" class="hub-back-pill" href="../" title="返回壁纸预览总站">← 预览总站</a>
+      </div>
+      <div id="preview-drawer" class="preview-drawer collapsed">
+        <div class="pv-head">
+          <span>网页版预览控制台</span>
+          <button id="btn-preview-hide" type="button" class="pv-hide-btn" title="隐藏左上角按钮以便纯享截屏">隐藏按钮</button>
+        </div>
+        <div class="pv-row">
+          <label for="pv-music">曲目播放</label>
+          <select id="pv-music">
+            <option value="playlist_all">全曲连播 (01→07)</option>
+            <option value="single_1">单曲 I · 锈迹斑斑的门</option>
+            <option value="single_2">单曲 II · 蒙尘的圣歌集</option>
+            <option value="single_3">单曲 III · 地下圣堂的星图</option>
+            <option value="single_4">单曲 IV · 石碑依旧空白</option>
+            <option value="single_5">单曲 V · 汝之歌徘徊风中</option>
+            <option value="single_6">单曲 VI · 即使祈祷化灰</option>
+            <option value="single_7">单曲 VII · 无人的弥撒</option>
+            <option value="off">静音关闭</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-viz">音频频谱</label>
+          <select id="pv-viz">
+            <option value="chapel_silk_wave">圣堂圣咏丝线（原版复刻）</option>
+            <option value="twin_choir_ribbons">双声部圣歌丝带</option>
+            <option value="cathedral_organ_pipes">巴洛克管风琴音柱</option>
+            <option value="broken_halo_ring">破碎光环放射谱</option>
+            <option value="gothic_arch_arc">哥特尖拱穹顶弧谱</option>
+            <option value="ash_mirror_spectrum">灰烬镜面双向波</option>
+            <option value="rose_window_mandala">玫瑰花窗对称频谱</option>
+            <option value="vesper_minimal_dots">晚祷星尘点阵波</option>
+            <option value="baroque_wave_veil">巴洛克流光纱幕</option>
+            <option value="dual_side_columns">圣堂双柱竖列谱</option>
+            <option value="off">关闭频谱</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-title">上方曲名</label>
+          <select id="pv-title">
+            <option value="bilingual">中日双语</option>
+            <option value="jp_original">原版日文</option>
+            <option value="zh_only">纯中文</option>
+            <option value="off">关闭曲名</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-lore">文案模式</label>
+          <select id="pv-lore">
+            <option value="poetic_single">极简诗行</option>
+            <option value="chapter_scroll">章节书页</option>
+            <option value="compact_epigraph">纯卷首语</option>
+            <option value="off">关闭文案</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-chapter">章节/光影</label>
+          <select id="pv-chapter">
+            <option value="auto">随曲目自动</option>
+            <option value="chapter1">第一章 · 晨金暖光</option>
+            <option value="chapter2">第二章 · 暮蓝圣域</option>
+            <option value="cycle">双章轮播</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-media-source">来源优先级</label>
+          <select id="pv-media-source">
+            <option value="external_first">外部优先（无外放回退圣歌）</option>
+            <option value="builtin_first">圣歌优先（静音/暂停读外部）</option>
+            <option value="builtin_only">仅内置圣歌</option>
+            <option value="external_only">仅外部媒体</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-lore-pos">文案位置</label>
+          <select id="pv-lore-pos">
+            <option value="right">右上角暗柱区</option>
+            <option value="left">左上角圣光区</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-backdrop">文案底衬</label>
+          <select id="pv-backdrop">
+            <option value="none">无框悬字</option>
+            <option value="soft_veil">暗影柔衬</option>
+            <option value="liquid_glass">液态玻璃</option>
+          </select>
+        </div>
+        <div class="pv-row">
+          <label for="pv-dove">圣光白鸽</label>
+          <select id="pv-dove">
+            <option value="dynamic">动态飞鸽（左下→右上）</option>
+            <option value="static">静态栖鸽（3只黄金构图）</option>
+            <option value="both">动静结合</option>
+            <option value="off">关闭白鸽</option>
+          </select>
+        </div>
+        <div class="pv-checks">
+          <label><input id="pv-feathers" type="checkbox" checked /> 圣光微尘与飘羽</label>
+          <label><input id="pv-chfx" type="checkbox" checked /> 章节光影氛围</label>
+          <label><input id="pv-sim-ext" type="checkbox" /> 模拟外部媒体（B站/酷狗预览）</label>
+        </div>
+        <p class="pv-tip">双击打开即可实时预览；点击「隐藏按钮」后按 F5 可恢复。</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

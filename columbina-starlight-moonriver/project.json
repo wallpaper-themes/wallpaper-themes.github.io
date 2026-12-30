@@ -1,0 +1,645 @@
+{
+  "contentrating": "Everyone",
+  "description": "《月蚀圣堂｜哥伦比娅于星河深处轻揽银月》v3.5 — 4K 60FPS 极简低内存双画卷互动动态壁纸。\n\n【v3.5 升级】\n· 全角色 1.132x 构图精对齐：将黄金满月画卷以 4K Bicubic + 轻度锐化精确映射至月蚀画卷坐标系，少女身姿更饱满醒目，且头部、刘海、眼眸、羽翼、肩臂与手部在满月 ↔ 半蚀 ↔ 绯红月蚀过渡全程实现 0px 零重影。\n· 原生无损双帧同步：恢复未篡改的原画级绯红月蚀底图，同步重映射无损 mr_flow_mask.webp、裁剪面部/眼部区域后的 mr_head_occluder.webp，并精确校准月心、火冕半径与羽后双环锚点。\n· 独立洁净工坊发布结构：源码与 Git 版本库分离管理，发布目录纯净无只读元数据。\n\n鸣谢原作者：璃落天、大佬鼠/LaxiB3。",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "sec_canvas": {
+        "index": 0,
+        "order": 100,
+        "text": "<hr><font color=#ffd982><big><b>✦ 双画卷与 24 小时时间轴 · Dual Canvas & Timeline</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "canvas_mode": {
+        "index": 1,
+        "order": 101,
+        "text": "双画卷切换模式 / Canvas Mode",
+        "type": "combo",
+        "value": "auto_timeline",
+        "options": [
+          { "label": "随 24h 时间轴自动切换（白天星丝 / 暮夜望月星河）", "value": "auto_timeline" },
+          { "label": "定时轮播自动切换（星丝揽月 ↔ 望月星河）", "value": "auto_interval" },
+          { "label": "手动锁定画卷", "value": "manual" }
+        ]
+      },
+      "canvas_art": {
+        "condition": "canvas_mode.value == 'manual'",
+        "index": 2,
+        "order": 102,
+        "text": "手动画卷选择",
+        "type": "combo",
+        "value": "starthread_art",
+        "options": [
+          { "label": "星丝揽月（纯净无红带 / 3D月球 / 拨弦竖琴）", "value": "starthread_art" },
+          { "label": "望月星河（满月星河 / 土星浮星 / 红绸入水与拂绸）", "value": "moonriver_art" }
+        ]
+      },
+      "canvas_auto_minutes": {
+        "condition": "canvas_mode.value == 'auto_interval'",
+        "index": 3,
+        "order": 103,
+        "text": "双画卷自动切换间隔（分钟）",
+        "type": "slider",
+        "min": 1,
+        "max": 60,
+        "value": 10,
+        "editable": true
+      },
+      "render_source": {
+        "index": 4,
+        "order": 104,
+        "text": "画面渲染源 / Render Source",
+        "type": "combo",
+        "value": "layered",
+        "options": [
+          { "label": "4K 分层互动场景（推荐 · 极致清晰与低内存）", "value": "layered" },
+          { "label": "原版 60FPS 循环视频（VP9 WebM）", "value": "video" }
+        ]
+      },
+      "river_motion": {
+        "index": 82,
+        "order": 105,
+        "text": "星海流动 / River Motion",
+        "type": "combo",
+        "value": "dynamic",
+        "options": [
+          { "label": "动态流动（WebGL 液态丝绸星海流淌）", "value": "dynamic" },
+          { "label": "静态纯净（原生 4K 零着色器开销 · 星云极致锐利）", "value": "static" }
+        ]
+      },
+      "planet_motion": {
+        "index": 83,
+        "order": 106,
+        "text": "行星公转 / Planet Motion",
+        "type": "combo",
+        "value": "dynamic",
+        "options": [
+          { "label": "动态公转（27 颗浮星/土星环环绕与月球自转）", "value": "dynamic" },
+          { "label": "静态悬停（浮星与月球定格展示，仍支持点击交互）", "value": "static" }
+        ]
+      },
+      "quality_mode": {
+        "index": 5,
+        "order": 107,
+        "text": "性能与画质档位 / Quality",
+        "type": "combo",
+        "value": "ultra",
+        "options": [
+          { "label": "高清完美（60FPS 全特效）", "value": "ultra" },
+          { "label": "流畅省电（30FPS 半量粒子 · 关模糊）", "value": "balanced" },
+          { "label": "极致省电（完全停帧 · 0% CPU 占用）", "value": "eco" }
+        ]
+      },
+      "form_mode": {
+        "index": 6,
+        "order": 108,
+        "text": "五种光影形态模式 / Form Mode",
+        "type": "combo",
+        "value": "auto_24h",
+        "options": [
+          { "label": "随现实 24 小时时间轴自动切换", "value": "auto_24h" },
+          { "label": "手动锁定指定形态", "value": "manual" },
+          { "label": "演示轮播（自动循环展示 5 种形态）", "value": "demo_cycle" }
+        ]
+      },
+      "manual_form": {
+        "condition": "form_mode.value == 'manual'",
+        "index": 7,
+        "order": 109,
+        "text": "手动形态选择",
+        "type": "combo",
+        "value": "starthread",
+        "options": [
+          { "label": "星丝揽月 · 银月", "value": "starthread" },
+          { "label": "望月星河 · 黄金满月", "value": "moonriver" },
+          { "label": "绯红月蚀潮 · 血月", "value": "crimson_eclipse" },
+          { "label": "星海渐透 · 暗镜", "value": "starlight_mirror" },
+          { "label": "破晓银潮 · 晨月", "value": "aurora_dawn" }
+        ]
+      },
+      "timeline_night_hour": {
+        "index": 8,
+        "order": 110,
+        "text": "星海暗镜 开始小时 (0-23)",
+        "type": "textinput",
+        "value": "0"
+      },
+      "timeline_dawn_hour": {
+        "index": 9,
+        "order": 111,
+        "text": "破晓银潮 开始小时 (0-23)",
+        "type": "textinput",
+        "value": "5"
+      },
+      "timeline_day_hour": {
+        "index": 10,
+        "order": 112,
+        "text": "星丝银月 开始小时 (0-23)",
+        "type": "textinput",
+        "value": "9"
+      },
+      "timeline_dusk_hour": {
+        "index": 11,
+        "order": 113,
+        "text": "望月星河 开始小时 (0-23)",
+        "type": "textinput",
+        "value": "16"
+      },
+      "timeline_eclipse_hour": {
+        "index": 12,
+        "order": 114,
+        "text": "绯红月蚀 开始小时 (0-23)",
+        "type": "textinput",
+        "value": "20"
+      },
+      "starlight_mirror_depth": {
+        "index": 13,
+        "order": 115,
+        "text": "星海渐透度（暗镜形态下星海显露 %）",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 72,
+        "editable": true
+      },
+      "show_liquid_dock": {
+        "index": 14,
+        "order": 116,
+        "text": "显示底部液态玻璃切换胶囊与 24h 时间轴",
+        "type": "bool",
+        "value": true
+      },
+      "fps_enabled": {
+        "index": 15,
+        "order": 117,
+        "text": "显示左上角 FPS 监测",
+        "type": "bool",
+        "value": false
+      },
+
+      "sec_fx": {
+        "index": 20,
+        "order": 120,
+        "text": "<hr><font color=#c9dcff><big><b>✦ 月球、双环、浮星与红绸特效 · Effects</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "moon_spin_speed": {
+        "index": 21,
+        "order": 121,
+        "text": "星丝月球自转速度（%）",
+        "type": "slider",
+        "min": 0,
+        "max": 200,
+        "value": 100,
+        "editable": true
+      },
+      "moon_drag_enabled": {
+        "index": 22,
+        "order": 122,
+        "text": "按住月球惯性拖拽甩动",
+        "type": "bool",
+        "value": true
+      },
+      "moon_doubleclick_eclipse": {
+        "index": 23,
+        "order": 123,
+        "text": "双击月面触发绯红月蚀潮",
+        "type": "bool",
+        "value": true
+      },
+      "sequential_ripple_light": {
+        "index": 24,
+        "order": 124,
+        "text": "月汐引力波：沿途浮星依次亮起",
+        "type": "bool",
+        "value": true
+      },
+      "star_river_speed": {
+        "index": 25,
+        "order": 125,
+        "text": "星河与浮星流速（%）",
+        "type": "slider",
+        "min": 0,
+        "max": 200,
+        "value": 100,
+        "editable": true
+      },
+      "four_orbit_stars": {
+        "index": 26,
+        "order": 126,
+        "text": "四轨浮星（27 颗环绕浮星 + 土星环与倒影）",
+        "type": "bool",
+        "value": true
+      },
+      "ribbon_sway": {
+        "index": 27,
+        "order": 127,
+        "text": "原画红绸微晃（鼠标悬停原画红绸轻摆 · 零分家）",
+        "type": "bool",
+        "value": true
+      },
+      "wing_halos": {
+        "index": 29,
+        "order": 129,
+        "text": "羽后双环（双层逆转书法星环，位于羽翼后方）",
+        "type": "bool",
+        "value": true
+      },
+      "wing_halo_pearls": {
+        "condition": "wing_halos.value",
+        "index": 30,
+        "order": 130,
+        "text": "羽后双环 · 垂珠轻摆",
+        "type": "bool",
+        "value": true
+      },
+      "harp_sound": {
+        "index": 31,
+        "order": 131,
+        "text": "拨动星丝 Db 竖琴轻音",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_trail_enabled": {
+        "index": 32,
+        "order": 132,
+        "text": "鼠标星屑尾迹",
+        "type": "bool",
+        "value": true
+      },
+      "parallax_strength": {
+        "index": 33,
+        "order": 133,
+        "text": "鼠标景深微视差强度（%）",
+        "type": "slider",
+        "min": 0,
+        "max": 180,
+        "value": 90,
+        "editable": true
+      },
+
+      "sec_audio": {
+        "index": 40,
+        "order": 140,
+        "text": "<hr><font color=#f0b8df><big><b>✦ 原声配乐与音频频谱 · OST & Audio</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "ost_track": {
+        "index": 41,
+        "order": 141,
+        "text": "内置背景配乐 / OST",
+        "type": "combo",
+        "value": "lullaby",
+        "options": [
+          { "label": "伴月同眠 · Somnias a Luna", "value": "lullaby" },
+          { "label": "月背潮汐 · Tides on the Far Side", "value": "tides" },
+          { "label": "原神少女星丝原版 BGM", "value": "columbina_bgm" },
+          { "label": "关闭内置配乐", "value": "off" }
+        ]
+      },
+      "ost_volume": {
+        "condition": "ost_track.value != 'off'",
+        "index": 42,
+        "order": 142,
+        "text": "配乐音量（%）",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 32,
+        "editable": true
+      },
+      "ost_auto_duck": {
+        "condition": "ost_track.value != 'off'",
+        "index": 43,
+        "order": 143,
+        "text": "检测到外部音乐/视频时自动让位静音",
+        "type": "bool",
+        "value": true
+      },
+      "audio_react_enabled": {
+        "index": 44,
+        "order": 144,
+        "text": "听见星河（三频段音频联动）",
+        "type": "bool",
+        "value": true
+      },
+      "audio_bar_enabled": {
+        "condition": "audio_react_enabled.value",
+        "index": 45,
+        "order": 145,
+        "text": "显示主音频频谱条",
+        "type": "bool",
+        "value": true
+      },
+      "audio_bar_style": {
+        "condition": "audio_react_enabled.value && audio_bar_enabled.value",
+        "index": 46,
+        "order": 146,
+        "text": "音频条风格（12 款）",
+        "type": "combo",
+        "value": "halo_dense",
+        "options": [
+          { "label": "高密度星环射线 (Halo Dense)", "value": "halo_dense" },
+          { "label": "经典星环全圆 (Halo Ring)", "value": "halo_ring" },
+          { "label": "底部圆弧星幕 (Arc Bottom)", "value": "arc_bottom" },
+          { "label": "流动多层波浪 (Wave Ocean)", "value": "wave_ocean" },
+          { "label": "粗线条能量柱 (Bold Blocks)", "value": "bold_blocks" },
+          { "label": "左侧边纵列频谱 (Side Left)", "value": "side_left" },
+          { "label": "右侧边纵列频谱 (Side Right)", "value": "side_right" },
+          { "label": "左右双侧对称 (Dual Sides)", "value": "dual_sides" },
+          { "label": "顶部星幕垂落 (Top Curtain)", "value": "top_curtain" },
+          { "label": "经典底部柱状 (Classic Bars)", "value": "classic_bars" },
+          { "label": "双向对称波形 (Mirror Wave)", "value": "mirror_wave" },
+          { "label": "极简星轨声波线 (Minimal Line)", "value": "minimal_line" }
+        ]
+      },
+      "audio_bar_opacity": {
+        "condition": "audio_react_enabled.value && audio_bar_enabled.value",
+        "index": 47,
+        "order": 147,
+        "text": "音频条不透明度（%）",
+        "type": "slider",
+        "min": 10,
+        "max": 100,
+        "value": 80,
+        "editable": true
+      },
+      "audio_bar_scale": {
+        "condition": "audio_react_enabled.value && audio_bar_enabled.value",
+        "index": 48,
+        "order": 148,
+        "text": "音频条大小缩放（%）",
+        "type": "slider",
+        "min": 50,
+        "max": 160,
+        "value": 100,
+        "editable": true
+      },
+      "audio_bar_sensitivity": {
+        "condition": "audio_react_enabled.value",
+        "index": 49,
+        "order": 149,
+        "text": "音频响应灵敏度",
+        "type": "slider",
+        "min": 0.4,
+        "max": 3.0,
+        "step": 0.05,
+        "precision": 2,
+        "fraction": true,
+        "value": 1.35,
+        "editable": true
+      },
+      "audio_widget_bar": {
+        "index": 50,
+        "order": 150,
+        "text": "桌面组件内嵌迷你频谱条",
+        "type": "bool",
+        "value": true
+      },
+      "media_card_enabled": {
+        "index": 51,
+        "order": 151,
+        "text": "显示正在播放媒体卡片",
+        "type": "bool",
+        "value": true
+      },
+
+      "sec_widget": {
+        "index": 60,
+        "order": 160,
+        "text": "<hr><font color=#ffd982><big><b>✦ 桌面信息组件与排版 · Layout & Clock</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "widget_enabled": {
+        "index": 61,
+        "order": 161,
+        "text": "显示桌面信息组件",
+        "type": "bool",
+        "value": true
+      },
+      "widget_x": {
+        "condition": "widget_enabled.value",
+        "index": 62,
+        "order": 162,
+        "text": "组件位置 X（%）",
+        "type": "slider",
+        "min": 10,
+        "max": 95,
+        "value": 84,
+        "editable": true
+      },
+      "widget_y": {
+        "condition": "widget_enabled.value",
+        "index": 63,
+        "order": 163,
+        "text": "组件位置 Y（%）",
+        "type": "slider",
+        "min": 10,
+        "max": 90,
+        "value": 70,
+        "editable": true
+      },
+      "widget_z": {
+        "condition": "widget_enabled.value",
+        "index": 64,
+        "order": 164,
+        "text": "组件景深 Z 轴",
+        "type": "slider",
+        "min": -100,
+        "max": 100,
+        "value": 0,
+        "editable": true
+      },
+      "widget_scale": {
+        "condition": "widget_enabled.value",
+        "index": 65,
+        "order": 165,
+        "text": "组件缩放（%）",
+        "type": "slider",
+        "min": 50,
+        "max": 160,
+        "value": 94,
+        "editable": true
+      },
+      "widget_opacity": {
+        "condition": "widget_enabled.value",
+        "index": 66,
+        "order": 166,
+        "text": "组件不透明度（%）",
+        "type": "slider",
+        "min": 20,
+        "max": 100,
+        "value": 96,
+        "editable": true
+      },
+      "widget_backdrop": {
+        "condition": "widget_enabled.value",
+        "index": 67,
+        "order": 167,
+        "text": "组件背景质感",
+        "type": "combo",
+        "value": "minimal",
+        "options": [
+          { "label": "极简悬浮无框 (Minimal)", "value": "minimal" },
+          { "label": "液态玻璃卡片 (Liquid Glass)", "value": "liquid_glass" },
+          { "label": "暗夜柔光底衬 (Glow)", "value": "glow" }
+        ]
+      },
+      "clock_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 68,
+        "order": 168,
+        "text": "显示时钟",
+        "type": "bool",
+        "value": true
+      },
+      "clock_layout": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 69,
+        "order": 169,
+        "text": "时钟排布方式",
+        "type": "combo",
+        "value": "inline",
+        "options": [
+          { "label": "横排经典 (HH:MM)", "value": "inline" },
+          { "label": "竖排层叠 (HH / MM)", "value": "stacked" }
+        ]
+      },
+      "clock_24h": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 70,
+        "order": 170,
+        "text": "24 小时制",
+        "type": "bool",
+        "value": true
+      },
+      "clock_seconds": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 71,
+        "order": 171,
+        "text": "显示秒数",
+        "type": "bool",
+        "value": true
+      },
+      "clock_font": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 72,
+        "order": 172,
+        "text": "时钟字体",
+        "type": "combo",
+        "value": "serif",
+        "options": [
+          { "label": "优雅衬线 (Serif)", "value": "serif" },
+          { "label": "星旅细体 (Light)", "value": "light" },
+          { "label": "手写艺体 (Hand)", "value": "hand" },
+          { "label": "精密等宽 (Mono)", "value": "mono" }
+        ]
+      },
+      "clock_size": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 73,
+        "order": 173,
+        "text": "时钟字号（px）",
+        "type": "slider",
+        "min": 32,
+        "max": 130,
+        "value": 74,
+        "editable": true
+      },
+      "date_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 74,
+        "order": 174,
+        "text": "显示日期",
+        "type": "bool",
+        "value": true
+      },
+      "date_format": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "index": 75,
+        "order": 175,
+        "text": "日期格式",
+        "type": "combo",
+        "value": "en",
+        "options": [
+          { "label": "英文 (30 DEC 2026)", "value": "en" },
+          { "label": "中文 (2026年12月30日)", "value": "zh" },
+          { "label": "数字 (2026 · 12 · 30)", "value": "num" }
+        ]
+      },
+      "week_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 76,
+        "order": 176,
+        "text": "显示星期",
+        "type": "bool",
+        "value": true
+      },
+      "week_format": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "index": 77,
+        "order": 177,
+        "text": "星期格式",
+        "type": "combo",
+        "value": "en_spaced",
+        "options": [
+          { "label": "英文宽字距 (W E D N E S D A Y)", "value": "en_spaced" },
+          { "label": "中文 (星期三)", "value": "zh" }
+        ]
+      },
+      "custom_text_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 78,
+        "order": 178,
+        "text": "显示自定义签名文字",
+        "type": "bool",
+        "value": true
+      },
+      "custom_text_1": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 79,
+        "order": 179,
+        "text": "自定义主标题",
+        "type": "textinput",
+        "value": "哥伦比娅 · 星丝揽月"
+      },
+      "custom_text_2": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 80,
+        "order": 180,
+        "text": "自定义副标题/诗句",
+        "type": "textinput",
+        "value": "倘若繁星能够流动，便随月汐入星河。"
+      },
+      "veil_opacity": {
+        "index": 81,
+        "order": 181,
+        "text": "桌面护眼压暗浓度（%）",
+        "type": "slider",
+        "min": 0,
+        "max": 50,
+        "value": 0,
+        "editable": true
+      },
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0.14 0.10 0.14"
+      }
+    },
+    "supportsaudioprocessing": true
+  },
+  "preview": "preview.jpg",
+  "ratingsex": "none",
+  "ratingviolence": "none",
+  "tags": [ "Anime", "Game" ],
+  "title": "月蚀圣堂｜哥伦比娅于星河深处轻揽银月",
+  "type": "web",
+  "version": 8,
+  "visibility": "public"
+}

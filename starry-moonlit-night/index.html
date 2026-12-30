@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星月夜 · 液态玻璃 实时微动预览</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-quality="ultra" data-motion="realtime" data-glass="full_calendar" data-dock="always" data-mirror="off" data-intro="playing">
+  <main id="stage" class="stage" aria-label="星月夜 液态玻璃 4K 原生实时微动主题壁纸">
+    <!-- 纯静态 4K 无损底图（也是 WebGL 首帧无缝兜底，绝不对其使用 filter / backdrop-filter） -->
+    <img
+      id="static-img"
+      class="bg-layer static-img"
+      src="assets/static_moon_gaze.webp"
+      alt="星月夜 壁纸预览"
+      decoding="async"
+    />
+
+    <!-- WebGL 1.0 单 Pass 实时微动主题画布（零视频解码、丝滑一镜到底入场、发丝微风、呼吸双月、自然眨眼） -->
+    <canvas id="scene-gl" class="bg-layer scene-gl" aria-hidden="true"></canvas>
+
+    <!-- 在线预览模式不包含大型 MP4/WebM 视频，已移除按需视频节点以避免无效请求 -->
+
+    <!-- 合并后的单层轻量叠加画布（星屑粒子 + 音频频谱 + 点击涟漪，dpr <= 1.0 极低填充开销） -->
+    <canvas id="overlay-canvas" class="overlay-canvas" aria-hidden="true"></canvas>
+
+    <!-- 电影暗角与护眼压暗（纯静态 Alpha 渐变） -->
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 左上角返回预览总站悬浮胶囊（不参与入场隐藏，始终可达） -->
+    <a id="home-back-pill" class="home-back-pill liquid-glass-pill" href="../" title="返回壁纸预览总站" aria-label="返回预览总站">← 预览总站</a>
+
+    <!-- 轻量提示气泡 -->
+    <div id="preview-toast" class="preview-toast liquid-glass-pill" role="status" aria-live="polite"></div>
+
+    <!-- 右上角极简液态玻璃状态角标 -->
+    <div id="status-badges" class="status-badges intro-stagger" aria-hidden="true">
+      <div id="mode-badge" class="badge-pill liquid-glass-pill">
+        <span class="badge-dot"></span>
+        <span id="mode-badge-text" class="badge-text">星月夜 · 实时微动预览</span>
+      </div>
+      <div id="fps-badge" class="badge-pill liquid-glass-pill hidden">
+        <span id="fps-value" class="badge-mono">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- 液态玻璃时钟与交互式月历面板（零 preserve-3d / 零 SVG filter，CEF 极致流畅） -->
+    <section id="panel-stage" class="panel-stage intro-stagger" aria-label="液态玻璃桌面信息面板">
+      <div id="glass-panel" class="glass-panel liquid-glass-card" data-glint="true">
+        <div class="glass-specular" aria-hidden="true"></div>
+
+        <div class="panel-inner">
+          <div id="widget-greeting" class="widget-greeting">
+            <span class="greeting-gem" aria-hidden="true"></span>
+            <span id="greeting-text" class="greeting-text">深蓝星夜 · 执月</span>
+            <span id="greeting-en" class="greeting-en">STARRY MOONLIT</span>
+          </div>
+
+          <div id="widget-clock" class="widget-clock">
+            <span id="clock-hm" class="clock-hm">23:18</span>
+            <div class="clock-meta">
+              <span id="clock-sec" class="clock-sec">42s</span>
+              <span id="clock-ampm" class="clock-ampm hidden">PM</span>
+            </div>
+          </div>
+
+          <div id="widget-audio-wrap" class="widget-audio-wrap">
+            <canvas id="mini-audio-canvas" class="mini-audio-canvas" width="240" height="20" aria-hidden="true"></canvas>
+          </div>
+
+          <div id="widget-date-row" class="widget-date-row">
+            <span id="date-text" class="date-text">2026年12月30日</span>
+            <span class="date-sep">·</span>
+            <span id="week-text" class="week-text">星期三</span>
+          </div>
+
+          <div id="widget-calendar" class="widget-calendar">
+            <div class="cal-header">
+              <span id="cal-title" class="cal-title">2026年 12月</span>
+              <div class="cal-nav">
+                <button id="cal-prev" type="button" class="cal-btn" title="上个月" aria-label="上个月">‹</button>
+                <button id="cal-today" type="button" class="cal-btn cal-btn-today" title="回到今天">今</button>
+                <button id="cal-next" type="button" class="cal-btn" title="下个月" aria-label="下个月">›</button>
+              </div>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="wknd">六</span><span class="wknd">日</span>
+            </div>
+            <div id="cal-grid" class="cal-grid" role="grid" aria-label="月历"></div>
+          </div>
+
+          <div class="panel-divider" aria-hidden="true"></div>
+
+          <div id="widget-custom-text" class="widget-custom-text">
+            <p id="custom-text-1" class="custom-text-1">星月夜 · STARRY MOONLIT NIGHT</p>
+            <p id="custom-text-2" class="custom-text-2">于无垠星河间，捧起一弯静谧新月。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 液态玻璃媒体播放卡片 -->
+      <div id="widget-media" class="widget-media liquid-glass-card hidden" data-glint="true">
+        <div class="glass-specular" aria-hidden="true"></div>
+        <img id="media-cover" class="media-cover hidden" alt="" />
+        <div class="media-meta">
+          <div class="media-status">
+            <span class="media-dot" aria-hidden="true"></span>
+            <span id="media-state-label">NOW PLAYING</span>
+          </div>
+          <p id="media-title" class="media-title">—</p>
+          <p id="media-artist" class="media-artist"></p>
+          <div class="media-progress-track">
+            <div id="media-progress-fill" class="media-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 自动隐藏模式下底部感应触发带 -->
+    <div id="dock-hover-zone" class="dock-hover-zone" aria-hidden="true"></div>
+
+    <!-- 底部液态玻璃悬浮 Dock 胶囊与设置抽屉 -->
+    <aside id="liquid-dock" class="liquid-dock intro-stagger" aria-label="液态玻璃快捷控制栏">
+      <div id="dock-drawer" class="dock-drawer liquid-glass-card collapsed" data-glint="true">
+        <div class="glass-specular" aria-hidden="true"></div>
+
+        <div class="drawer-header">
+          <div class="drawer-title-group">
+            <span class="drawer-gem">✦</span>
+            <span class="drawer-title">星月夜 · 液态玻璃工作台</span>
+          </div>
+          <button id="btn-drawer-close" type="button" class="icon-mini-btn" title="收起面板">▾</button>
+        </div>
+
+        <div class="drawer-grid">
+          <div class="ctrl-row">
+            <span class="ctrl-label">渲染引擎</span>
+            <div class="seg-group seg-3">
+              <button type="button" data-action="motion" data-val="realtime" class="seg-btn active">实时微动</button>
+              <button type="button" data-action="motion" data-val="static" class="seg-btn">静态预览</button>
+              <button type="button" data-action="motion" data-val="video" class="seg-btn seg-btn-preview-disabled" aria-disabled="true" title="轻量视频模式仅完整主题包支持">完整包支持</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">4张无损静帧</span>
+            <div class="seg-group seg-4">
+              <button type="button" data-action="static" data-val="moon_gaze" class="seg-btn active">执月</button>
+              <button type="button" data-action="static" data-val="moon_blink" class="seg-btn">闭目</button>
+              <button type="button" data-action="static" data-val="closeup_eyes" class="seg-btn">紫眸</button>
+              <button type="button" data-action="static" data-val="moon_mirror" class="seg-btn">镜像</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">玻璃样式</span>
+            <div class="seg-group seg-3">
+              <button type="button" data-action="glass" data-val="full_calendar" class="seg-btn active">时钟日历</button>
+              <button type="button" data-action="glass" data-val="compact_clock" class="seg-btn">紧凑玻璃</button>
+              <button type="button" data-action="glass" data-val="minimal_float" class="seg-btn">极简无框</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">性能画质</span>
+            <div class="seg-group seg-3">
+              <button type="button" data-action="quality" data-val="ultra" class="seg-btn active">高清完美</button>
+              <button type="button" data-action="quality" data-val="balanced" class="seg-btn">流畅省电</button>
+              <button type="button" data-action="quality" data-val="eco" class="seg-btn">极致省电</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row ctrl-slider-row">
+            <span class="ctrl-label">发丝微动</span>
+            <input id="slider-hair" type="range" min="0" max="160" value="100" aria-label="发丝微动强度" />
+            <span id="label-hair" class="ctrl-val">100%</span>
+          </div>
+
+          <div class="ctrl-row ctrl-slider-row">
+            <span class="ctrl-label">玻璃模糊</span>
+            <input id="slider-blur" type="range" min="4" max="28" value="14" aria-label="液态玻璃模糊度" />
+            <span id="label-blur" class="ctrl-val">14px</span>
+          </div>
+
+          <div class="ctrl-row ctrl-slider-row">
+            <span class="ctrl-label">玻璃底色</span>
+            <input id="slider-alpha" type="range" min="6" max="36" value="14" aria-label="液态玻璃底色浓度" />
+            <span id="label-alpha" class="ctrl-val">14%</span>
+          </div>
+
+          <div class="ctrl-row">
+            <span class="ctrl-label">音频频谱</span>
+            <div class="seg-group seg-3">
+              <button type="button" data-action="viz" data-val="arc_bottom" class="seg-btn active">底部星弧</button>
+              <button type="button" data-action="viz" data-val="halo_dense" class="seg-btn">高密星环</button>
+              <button type="button" data-action="viz" data-val="wave_ocean" class="seg-btn">流动波浪</button>
+              <button type="button" data-action="viz" data-val="bold_blocks" class="seg-btn">粗线能量</button>
+              <button type="button" data-action="viz" data-val="dual_sides" class="seg-btn">双侧对称</button>
+              <button type="button" data-action="viz" data-val="minimal_line" class="seg-btn">极简丝带</button>
+            </div>
+          </div>
+
+          <div class="ctrl-row ctrl-slider-row" id="row-video-audio">
+            <span class="ctrl-label">视频原声</span>
+            <button id="btn-drawer-mute" type="button" class="mini-icon-btn" title="静音/取消静音">🔇</button>
+            <input id="slider-volume" type="range" min="0" max="100" value="35" aria-label="视频音量" />
+            <span id="label-volume" class="ctrl-val">35%</span>
+          </div>
+
+          <div class="ctrl-row ctrl-toggles">
+            <button id="btn-toggle-blink" type="button" class="mini-toggle active">自然眨眼</button>
+            <button id="btn-toggle-glow" type="button" class="mini-toggle active">新月辉光</button>
+            <button id="btn-toggle-intro" type="button" class="mini-toggle active">启动入场</button>
+            <button id="btn-sim-audio" type="button" class="mini-toggle">模拟律动</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-bar liquid-glass-pill" data-glint="true">
+        <div class="glass-specular" aria-hidden="true"></div>
+        <button id="dock-motion" type="button" class="dock-btn active" title="切换 实时微动 / 静态预览">
+          <span class="dock-icon">◈</span>
+          <span id="dock-motion-label" class="dock-label">实时</span>
+        </button>
+        <button id="dock-replay" type="button" class="dock-btn" title="重播一镜到底电影感入场运镜">
+          <span class="dock-icon">▶</span>
+          <span class="dock-label">入场</span>
+        </button>
+        <button id="dock-cycle-static" type="button" class="dock-btn" title="切换 4 张高清静帧">
+          <span class="dock-icon">◐</span>
+          <span id="dock-static-label" class="dock-label">执月</span>
+        </button>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <button id="dock-mirror" type="button" class="dock-btn" title="左右镜像构图（右执月 ⇄ 左执月）">
+          <span class="dock-icon">⇄</span>
+          <span class="dock-label">镜像</span>
+        </button>
+        <button id="dock-calendar" type="button" class="dock-btn active" title="显示 / 隐藏 液态玻璃时钟日历面板">
+          <span class="dock-icon">▦</span>
+          <span class="dock-label">日历</span>
+        </button>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <button id="dock-settings" type="button" class="dock-btn dock-btn-accent" title="展开/收起液态玻璃设置工作台">
+          <span class="dock-icon">✦</span>
+          <span class="dock-label">液态玻璃</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

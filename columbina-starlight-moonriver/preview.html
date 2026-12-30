@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>主题总览 — 月蚀圣堂｜哥伦比娅于星河深处轻揽银月 v3.5</title>
+  <style>
+    :root {
+      --bg-0: #05060b;
+      --bg-1: #0c0f1a;
+      --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(15, 18, 32, 0.66) 58%, rgba(255, 255, 255, 0.03) 100%);
+      --border: rgba(255, 255, 255, 0.16);
+      --border-hi: rgba(255, 224, 158, 0.56);
+      --text: #f5f3ff;
+      --muted: rgba(226, 224, 245, 0.72);
+      --gold: #ffd982;
+      --silver: #c9dcff;
+      --crimson: #ff5b45;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse 68% 48% at 18% 0%, rgba(132, 166, 235, 0.14), transparent 65%),
+        radial-gradient(ellipse 60% 44% at 86% 8%, rgba(255, 198, 118, 0.12), transparent 62%),
+        radial-gradient(ellipse 70% 50% at 50% 100%, rgba(220, 56, 48, 0.10), transparent 68%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hub-back-pill {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 50;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: rgba(248, 246, 255, 0.9);
+      text-decoration: none;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.095) 0%, rgba(14, 16, 28, 0.66) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      -webkit-backdrop-filter: blur(10px) saturate(135%);
+      backdrop-filter: blur(10px) saturate(135%);
+      opacity: 0.88;
+      transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .hub-back-pill:hover {
+      opacity: 1;
+      color: #fff;
+      border-color: rgba(255, 217, 130, 0.62);
+      background: rgba(255, 217, 130, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .container {
+      width: min(1240px, 94vw);
+      margin: 0 auto;
+      padding: 58px 0 64px;
+    }
+
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px 28px;
+      margin-bottom: 32px;
+      padding: 26px 30px;
+      border-radius: 24px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      backdrop-filter: blur(14px) saturate(140%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+    }
+
+    h1 {
+      font-family: "Palatino Linotype", "STKaiti", "Songti SC", Georgia, serif;
+      font-size: clamp(26px, 3.2vw, 38px);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.18;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 640px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      text-decoration: none;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.44);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(255, 217, 130, 0.28), rgba(201, 220, 255, 0.22));
+      border-color: rgba(255, 217, 130, 0.58);
+      box-shadow: 0 8px 24px rgba(255, 217, 130, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(255, 217, 130, 0.38), rgba(201, 220, 255, 0.30));
+      border-color: rgba(255, 217, 130, 0.85);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 28px 0 14px;
+    }
+
+    .section-head h2 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #fff;
+    }
+
+    .section-head span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      border-radius: 20px;
+      overflow: hidden;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-hi);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .thumb-wrap {
+      position: relative;
+      display: block;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #080a12;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.45s ease;
+    }
+
+    .card:hover .thumb-wrap img {
+      transform: scale(1.035);
+    }
+
+    .thumb-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      color: #fff;
+      background: rgba(8, 10, 18, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sw);
+      box-shadow: 0 0 8px var(--sw);
+    }
+
+    .card-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .card-time {
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.26);
+    }
+
+    .card-desc {
+      font-size: 12.8px;
+      color: var(--muted);
+      line-height: 1.55;
+      flex: 1;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .card-code {
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 10.5px;
+      color: rgba(215, 218, 240, 0.56);
+    }
+
+    .card-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #fff;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card-btn:hover {
+      background: rgba(255, 217, 130, 0.24);
+      border-color: rgba(255, 217, 130, 0.65);
+    }
+
+    footer {
+      margin-top: 44px;
+      padding-top: 22px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 24px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--silver);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(201, 220, 255, 0.3);
+    }
+
+    footer a:hover {
+      color: #fff;
+      border-bottom-color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <a class="hub-back-pill" href="../" title="返回壁纸预览总站">← 预览总站</a>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span>Wallpaper Engine · 4K 60FPS · v3.5</div>
+        <h1>月蚀圣堂｜哥伦比娅于星河深处轻揽银月</h1>
+        <p class="subtitle">
+          双画卷 × 五光影形态主题预览总览。v3.5 完成<strong>全角色 1.132× 4K 精对齐</strong>，少女轮廓更醒目且满月 ↔ 半蚀 ↔ 绯红月蚀全程零重影；同时保留<strong>星海流动</strong>与<strong>行星公转</strong>独立解耦开关。
+        </p>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="index.html?canvas=moonriver_art&form=moonriver&river=static&planets=dynamic">✦ 星海静态 + 行星公转</a>
+        <a class="btn" href="index.html?drawer=1">◔ 24h 自动时间轴</a>
+        <a class="btn" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866319945" target="_blank" rel="noopener">🎮 Steam 创意工坊</a>
+        <a class="btn" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/columbina-starlight-moonriver" target="_blank" rel="noopener">GitHub 源码分支</a>
+        <a class="btn" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/columbina-starlight-moonriver-v1.0.0" target="_blank" rel="noopener">Release v1.0.0</a>
+      </div>
+    </header>
+
+    <div class="section-head">
+      <h2>画卷 A · 星丝揽月（Starthread Art）</h2>
+      <span>纯净无红带 4K 原画 · 3D 自转月球 · 羽后双环 · 拨弦竖琴</span>
+    </div>
+    <section class="grid" aria-label="星丝揽月画卷形态">
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=starthread_art&form=starthread&motion=dynamic">
+          <img src="assets/previews/st_silver.jpg" alt="星丝揽月 · 银月预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#c9dcff"></span>星丝揽月 · 银月</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">银月清昼</h3>
+            <span class="card-time">09:00–16:00</span>
+          </div>
+          <p class="card-desc">银蓝月辉与澄澈原画，3D 月球随掌心轻旋，羽后双层书法圆环逆向慢转，轻拨星丝触发竖琴泛音。</p>
+          <div class="card-actions">
+            <span class="card-code">starthread_art / starthread</span>
+            <a class="card-btn" href="index.html?canvas=starthread_art&form=starthread&motion=dynamic">全屏实时预览 →</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=starthread_art&form=moonriver&motion=dynamic">
+          <img src="assets/previews/st_gold.jpg" alt="星丝揽月 · 金月预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#ffd982"></span>星丝揽月 · 金月</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">熔金暮潮</h3>
+            <span class="card-time">黄昏推荐</span>
+          </div>
+          <p class="card-desc">在星丝揽月构图中融入暖金月光与浮星轨迹，兼顾清晰人物细节与柔暖黄昏氛围，适合傍晚桌面。</p>
+          <div class="card-actions">
+            <span class="card-code">starthread_art / moonriver</span>
+            <a class="card-btn" href="index.html?canvas=starthread_art&form=moonriver&motion=dynamic">全屏实时预览 →</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=starthread_art&form=aurora_dawn&motion=dynamic">
+          <img src="assets/previews/st_dawn.jpg" alt="星丝揽月 · 晨月预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#f0b8df"></span>星丝揽月 · 晨月</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">破晓银潮</h3>
+            <span class="card-time">05:00–09:00</span>
+          </div>
+          <p class="card-desc">柔粉与银白交织的晨曦色温，光影通透轻盈，搭配低干扰极简时钟排版，适合清晨开启一天。</p>
+          <div class="card-actions">
+            <span class="card-code">starthread_art / aurora_dawn</span>
+            <a class="card-btn" href="index.html?canvas=starthread_art&form=aurora_dawn&motion=dynamic">全屏实时预览 →</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <div class="section-head">
+      <h2>画卷 B · 望月星河（Moonriver Art）</h2>
+      <span>HiDPI 4K 锐化 WebGL 液态丝绸星河 · 实拍纹理浮星 · 双向渐进月蚀 · 原画红绸微晃</span>
+    </div>
+    <section class="grid" aria-label="望月星河画卷形态">
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=moonriver_art&form=moonriver&motion=dynamic">
+          <img src="assets/previews/mr_gold.jpg" alt="望月星河 · 黄金满月预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#ffd982"></span>望月星河 · 金月</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">黄金满月</h3>
+            <span class="card-time">16:00–20:00</span>
+          </div>
+          <p class="card-desc">v3.2 亮度加权丝绸平流 + 4-tap CAS 锐化，亮金星河流动且暗部星云清晰；支持单独把星海切为静态、保留行星公转。</p>
+          <div class="card-actions">
+            <span class="card-code">moonriver_art / moonriver</span>
+            <a class="card-btn" href="index.html?canvas=moonriver_art&form=moonriver&river=static&planets=dynamic">星海静态预览</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=moonriver_art&form=crimson_eclipse&motion=dynamic">
+          <img src="assets/previews/mr_eclipse.jpg" alt="望月星河 · 绯红月蚀预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#ff4d36"></span>望月星河 · 月蚀</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">绯红月蚀</h3>
+            <span class="card-time">20:00–24:00</span>
+          </div>
+          <p class="card-desc">黑日蚀阴影自右上滑过月面（严格位于手指后方），逆流星河泛起炽烈火冕；支持长按渐进与双击锁定。</p>
+          <div class="card-actions">
+            <span class="card-code">moonriver_art / crimson_eclipse</span>
+            <a class="card-btn" href="index.html?canvas=moonriver_art&form=crimson_eclipse&motion=dynamic">全屏实时预览 →</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb-wrap" href="index.html?canvas=moonriver_art&form=starlight_mirror&motion=dynamic">
+          <img src="assets/previews/mr_mirror.jpg" alt="望月星河 · 星海暗镜预览图" loading="lazy" />
+          <span class="thumb-tag"><span class="swatch" style="--sw:#7ca2d6"></span>望月星河 · 暗镜</span>
+        </a>
+        <div class="card-body">
+          <div class="card-title-row">
+            <h3 class="card-title">星海暗镜</h3>
+            <span class="card-time">00:00–05:00</span>
+          </div>
+          <p class="card-desc">深夜护眼冷蓝暗镜，可调 0–100% 星海渐透度，低亮度下依旧保持丝绸星河纹理与浮星层次感。</p>
+          <div class="card-actions">
+            <span class="card-code">moonriver_art / starlight_mirror</span>
+            <a class="card-btn" href="index.html?canvas=moonriver_art&form=starlight_mirror&motion=dynamic">全屏实时预览 →</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <div>
+        提示：在实时预览中，<strong>单击月面</strong>触发引力波依次点亮浮星，<strong>长按月面</strong>平滑渐变成红月/正常月（松手缓慢退回），<strong>双击月面</strong>渐进固定。
+      </div>
+      <div>
+        鸣谢原作者：璃落天、大佬鼠 / LaxiB3 · HoYoverse / HOYO-MiX ·
+        <a href="https://github.com/wallpaper-themes/wallpaper-themes/blob/columbina-starlight-moonriver/LICENSE" target="_blank" rel="noopener">LICENSE</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

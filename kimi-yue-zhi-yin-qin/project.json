@@ -1,0 +1,754 @@
+{
+  "contentrating": "Everyone",
+  "description": "《Kimi · 乐之音 琴》1080p 60FPS 定制化动态/静态双模网页壁纸。专属录音室左侧留白构图与紫青电平饰条，支持：随现实时间自动昼夜演播室光影变化（清晨/白天/黄昏/夜晚/昼夜渐变循环）、总组件与时间/日期/自定义文字独立 X/Y/Z 空间定位与 3D 景深视差、6 款离线字体与颜色自定义、VU 峰值音频频谱与正在播放媒体集成、以及声波微粒鼠标尾迹/点击波纹与高清/省电双档切换。",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "motion_mode": {
+        "index": 0,
+        "options": [
+          {
+            "label": "动态视频（完整循环播放 · 支持开关原声）",
+            "value": "dynamic"
+          },
+          {
+            "label": "静帧微动（高清静图 + 柔和星尘 · 无大面积动画）",
+            "value": "static"
+          }
+        ],
+        "order": 100,
+        "text": "画面模式（动态视频 / 静帧微动）",
+        "type": "combo",
+        "value": "dynamic"
+      },
+      "quality_mode": {
+        "index": 0,
+        "options": [
+          {
+            "label": "高清最完美模式（微光粒子 + 3D 视差 + VU 频谱 + 鼠标光效）",
+            "value": "ultra"
+          },
+          {
+            "label": "流畅省电动态（原画 1080p 60FPS 视频 + 完整组件 · 零画布开销 · 推荐）",
+            "value": "balanced"
+          },
+          {
+            "label": "节省电脑性能模式（零画布特效 · 保留轻量时钟 · 极低占用）",
+            "value": "eco"
+          }
+        ],
+        "order": 101,
+        "text": "性能与画质档位",
+        "type": "combo",
+        "value": "ultra"
+      },
+      "audio_muted": {
+        "order": 102,
+        "text": "壁纸原声静音（Mute）",
+        "type": "bool",
+        "value": true
+      },
+      "audio_volume": {
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 103,
+        "text": "壁纸原声音量（%）",
+        "type": "slider",
+        "value": 35
+      },
+      "sec_time_cycle": {
+        "order": 110,
+        "text": "<hr><font color=#b6a8ff><big><b>◈ 录音室光影变化 · Time Variation</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "time_cycle_enabled": {
+        "order": 111,
+        "text": "开启时间氛围变化",
+        "type": "bool",
+        "value": true
+      },
+      "time_realtime": {
+        "condition": "time_cycle_enabled.value",
+        "order": 112,
+        "text": "随现实时间自动变化",
+        "type": "bool",
+        "value": true
+      },
+      "time_dawn_hour": {
+        "condition": "time_cycle_enabled.value && time_realtime.value",
+        "order": 113,
+        "text": "清晨开始时间 (0-23)",
+        "type": "textinput",
+        "value": "4"
+      },
+      "time_day_hour": {
+        "condition": "time_cycle_enabled.value && time_realtime.value",
+        "order": 114,
+        "text": "白天开始时间 (0-23)",
+        "type": "textinput",
+        "value": "9"
+      },
+      "time_dusk_hour": {
+        "condition": "time_cycle_enabled.value && time_realtime.value",
+        "order": 115,
+        "text": "黄昏开始时间 (0-23)",
+        "type": "textinput",
+        "value": "17"
+      },
+      "time_night_hour": {
+        "condition": "time_cycle_enabled.value && time_realtime.value",
+        "order": 116,
+        "text": "夜晚开始时间 (0-23)",
+        "type": "textinput",
+        "value": "20"
+      },
+      "time_manual_period": {
+        "condition": "time_cycle_enabled.value && !time_realtime.value",
+        "index": 3,
+        "options": [
+          {
+            "label": "清晨 · 晨雾天窗 Dawn",
+            "value": "0"
+          },
+          {
+            "label": "白天 · 清澈监棚 Day",
+            "value": "1"
+          },
+          {
+            "label": "黄昏 · 暖钨暮光 Dusk",
+            "value": "2"
+          },
+          {
+            "label": "夜晚 · 银紫排练 Night",
+            "value": "3"
+          },
+          {
+            "label": "昼夜渐变循环 Gradient",
+            "value": "4"
+          }
+        ],
+        "order": 117,
+        "text": "手动选择时段 / 渐变",
+        "type": "combo",
+        "value": "3"
+      },
+      "time_cycle_intensity": {
+        "condition": "time_cycle_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 118,
+        "text": "时间光影氛围强度（%）",
+        "type": "slider",
+        "value": 65
+      },
+      "sec_camera": {
+        "order": 130,
+        "text": "<hr><font color=#7ad8ff><big><b>◈ 镜头与画面构图 · Camera</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "fit_mode": {
+        "index": 0,
+        "options": [
+          {
+            "label": "铺满屏幕（Cover）",
+            "value": "cover"
+          },
+          {
+            "label": "完整展示不裁切（Contain）",
+            "value": "contain"
+          }
+        ],
+        "order": 131,
+        "text": "画面适配方式",
+        "type": "combo",
+        "value": "cover"
+      },
+      "focus_x": {
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 132,
+        "text": "水平构图对焦（%）",
+        "type": "slider",
+        "value": 54
+      },
+      "focus_y": {
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 133,
+        "text": "垂直构图对焦（%）",
+        "type": "slider",
+        "value": 48
+      },
+      "zoom_scale": {
+        "editable": true,
+        "max": 135,
+        "min": 100,
+        "order": 134,
+        "text": "画面缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "veil_opacity": {
+        "editable": true,
+        "max": 45,
+        "min": 0,
+        "order": 135,
+        "text": "桌面护眼压暗浓度（%）",
+        "type": "slider",
+        "value": 0
+      },
+      "sec_widget": {
+        "order": 140,
+        "text": "<hr><font color=#b6a8ff><big><b>◈ 总组件与 XYZ 空间位置 · Layout</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "widget_enabled": {
+        "order": 141,
+        "text": "显示信息组件总开关",
+        "type": "bool",
+        "value": true
+      },
+      "widget_x": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 142,
+        "text": "总组件位置 X（%）",
+        "type": "slider",
+        "value": 21
+      },
+      "widget_y": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 0,
+        "order": 143,
+        "text": "总组件位置 Y（%）",
+        "type": "slider",
+        "value": 35
+      },
+      "widget_z": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": -100,
+        "order": 144,
+        "text": "总组件景深 Z 轴（近大远小与 3D 视差）",
+        "type": "slider",
+        "value": 0
+      },
+      "widget_scale": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 160,
+        "min": 50,
+        "order": 145,
+        "text": "总组件缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "widget_backdrop": {
+        "condition": "widget_enabled.value",
+        "index": 0,
+        "options": [
+          {
+            "label": "极简悬浮无框（Minimal）",
+            "value": "minimal"
+          },
+          {
+            "label": "轻磨砂玻璃卡片（Glass）",
+            "value": "glass"
+          },
+          {
+            "label": "柔光底衬（Glow）",
+            "value": "glow"
+          }
+        ],
+        "order": 146,
+        "text": "组件背景质感",
+        "type": "combo",
+        "value": "minimal"
+      },
+      "widget_opacity": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 20,
+        "order": 147,
+        "text": "组件整体不透明度（%）",
+        "type": "slider",
+        "value": 96
+      },
+      "sec_clock": {
+        "condition": "widget_enabled.value",
+        "order": 160,
+        "text": "<hr><font color=#7ad8ff><big><b>◈ 时间、日期与问候 · Clock & Date</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "clock_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 161,
+        "text": "显示时间组件",
+        "type": "bool",
+        "value": true
+      },
+      "clock_24h": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "order": 162,
+        "text": "使用 24 小时格式",
+        "type": "bool",
+        "value": true
+      },
+      "clock_seconds": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "order": 163,
+        "text": "显示秒数",
+        "type": "bool",
+        "value": true
+      },
+      "clock_font": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 1,
+        "options": [
+          {
+            "label": "星夜优雅衬线 (Serif)",
+            "value": "serif"
+          },
+          {
+            "label": "录音室几何体 (Geometric)",
+            "value": "geometric"
+          },
+          {
+            "label": "现代极简无衬线 (Clean)",
+            "value": "clean"
+          },
+          {
+            "label": "纤细轻盈体 (Light)",
+            "value": "light"
+          },
+          {
+            "label": "精密等宽数显 (Mono)",
+            "value": "mono"
+          },
+          {
+            "label": "典雅宋体 (Song)",
+            "value": "song"
+          }
+        ],
+        "order": 164,
+        "text": "时间字体",
+        "type": "combo",
+        "value": "geometric"
+      },
+      "clock_size": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "max": 140,
+        "min": 36,
+        "order": 165,
+        "text": "时间字号（px）",
+        "type": "slider",
+        "value": 76
+      },
+      "clock_color": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "order": 166,
+        "text": "时间颜色",
+        "type": "color",
+        "value": "0.957 0.965 1"
+      },
+      "clock_sec_color": {
+        "condition": "widget_enabled.value && clock_enabled.value && clock_seconds.value",
+        "order": 167,
+        "text": "秒数颜色",
+        "type": "color",
+        "value": "0.608 0.549 1"
+      },
+      "clock_offset_x": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 168,
+        "text": "时间微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "clock_offset_y": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 169,
+        "text": "时间微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "date_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 170,
+        "text": "显示日期与星期",
+        "type": "bool",
+        "value": true
+      },
+      "weekday_enabled": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "order": 171,
+        "text": "包含星期显示",
+        "type": "bool",
+        "value": true
+      },
+      "date_font": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "index": 4,
+        "options": [
+          {
+            "label": "星夜优雅衬线 (Serif)",
+            "value": "serif"
+          },
+          {
+            "label": "录音室几何体 (Geometric)",
+            "value": "geometric"
+          },
+          {
+            "label": "现代极简无衬线 (Clean)",
+            "value": "clean"
+          },
+          {
+            "label": "纤细轻盈体 (Light)",
+            "value": "light"
+          },
+          {
+            "label": "精密等宽数显 (Mono)",
+            "value": "mono"
+          },
+          {
+            "label": "典雅宋体 (Song)",
+            "value": "song"
+          }
+        ],
+        "order": 172,
+        "text": "日期字体",
+        "type": "combo",
+        "value": "mono"
+      },
+      "date_size": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "max": 40,
+        "min": 12,
+        "order": 173,
+        "text": "日期字号（px）",
+        "type": "slider",
+        "value": 16
+      },
+      "date_color": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "order": 174,
+        "text": "日期颜色",
+        "type": "color",
+        "value": "0.784 0.827 0.941"
+      },
+      "date_offset_x": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 175,
+        "text": "日期微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "date_offset_y": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 176,
+        "text": "日期微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "greeting_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 177,
+        "text": "显示早中晚演播室状态",
+        "type": "bool",
+        "value": true
+      },
+      "greeting_bilingual": {
+        "condition": "widget_enabled.value && greeting_enabled.value",
+        "order": 178,
+        "text": "中英双语状态",
+        "type": "bool",
+        "value": true
+      },
+      "sec_text": {
+        "condition": "widget_enabled.value",
+        "order": 190,
+        "text": "<hr><font color=#b6a8ff><big><b>◈ 自定义文字组件 · Custom Text</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "custom_text_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 191,
+        "text": "显示自定义签名文字",
+        "type": "bool",
+        "value": true
+      },
+      "custom_text_1": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "order": 192,
+        "text": "自定义主文字",
+        "type": "textinput",
+        "value": "乐之音 · 琴"
+      },
+      "custom_text_2": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "order": 193,
+        "text": "自定义副文字",
+        "type": "textinput",
+        "value": "STUDIO SESSION // LIVE"
+      },
+      "custom_text_color": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "order": 194,
+        "text": "自定义文字颜色",
+        "type": "color",
+        "value": "0.89 0.87 1"
+      },
+      "custom_text_size": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "max": 42,
+        "min": 12,
+        "order": 195,
+        "text": "自定义文字大小（px）",
+        "type": "slider",
+        "value": 16
+      },
+      "custom_text_opacity": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 10,
+        "order": 196,
+        "text": "自定义文字不透明度（%）",
+        "type": "slider",
+        "value": 86
+      },
+      "custom_text_offset_x": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 197,
+        "text": "文字微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "custom_text_offset_y": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "max": 120,
+        "min": -120,
+        "order": 198,
+        "text": "文字微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "sec_kimi_elements": {
+        "order": 200,
+        "text": "<hr><font color=#b6a8ff><big><b>◈ Kimi 专属录音室元素 · Moonshot Lore</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "kimi_elements_enabled": {
+        "order": 201,
+        "text": "启用 Kimi 专属留白视觉元素",
+        "type": "bool",
+        "value": true
+      },
+      "kimi_astrolabe_enabled": {
+        "condition": "kimi_elements_enabled.value",
+        "order": 202,
+        "text": "背景录音室黑胶与棱镜刻度环",
+        "type": "bool",
+        "value": true
+      },
+      "kimi_moon_phase_enabled": {
+        "condition": "widget_enabled.value && kimi_elements_enabled.value",
+        "order": 203,
+        "text": "实时天文月相徽章（Moon Phase）",
+        "type": "bool",
+        "value": true
+      },
+      "kimi_lore_enabled": {
+        "condition": "widget_enabled.value && kimi_elements_enabled.value",
+        "order": 204,
+        "text": "Kimi 月之暗面文化卡片（点击切换）",
+        "type": "bool",
+        "value": true
+      },
+      "kimi_constellation_enabled": {
+        "condition": "kimi_elements_enabled.value",
+        "order": 205,
+        "text": "留白星座连线与音符微光漂浮",
+        "type": "bool",
+        "value": true
+      },
+      "kimi_elements_opacity": {
+        "condition": "kimi_elements_enabled.value",
+        "editable": true,
+        "max": 100,
+        "min": 20,
+        "order": 206,
+        "text": "Kimi 元素视觉透明度（%）",
+        "type": "slider",
+        "value": 88
+      },
+      "sec_audio_fx": {
+        "condition": "widget_enabled.value",
+        "order": 210,
+        "text": "<hr><font color=#7ad8ff><big><b>◈ 音频感应与媒体集成 · Audio & Media</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "audio_bar_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 211,
+        "text": "显示录音室 VU 音频频谱条",
+        "type": "bool",
+        "value": true
+      },
+      "audio_react_scale": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "max": 15,
+        "min": 0,
+        "order": 212,
+        "text": "组件随音频律动缩放（拉至 0 关闭）",
+        "type": "slider",
+        "value": 5
+      },
+      "media_integration_enabled": {
+        "condition": "widget_enabled.value",
+        "order": 213,
+        "text": "启用媒体播放集成（正在播放曲目）",
+        "type": "bool",
+        "value": true
+      },
+      "sec_mouse": {
+        "order": 230,
+        "text": "<hr><font color=#b6a8ff><big><b>◈ 鼠标交互与画面光效 · Mouse & FX</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "ultra_particles": {
+        "order": 231,
+        "text": "高清模式 · 氛围微光粒子",
+        "type": "bool",
+        "value": true
+      },
+      "ultra_parallax": {
+        "order": 232,
+        "text": "高清模式 · 鼠标微视差与 3D 倾斜",
+        "type": "bool",
+        "value": true
+      },
+      "ultra_polish": {
+        "order": 233,
+        "text": "高清模式 · 电影感色彩与暗角润色",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_parallax_strength": {
+        "condition": "ultra_parallax.value",
+        "editable": true,
+        "max": 200,
+        "min": 0,
+        "order": 234,
+        "text": "鼠标视差与组件 3D 倾斜强度（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "mouse_trail_enabled": {
+        "order": 235,
+        "text": "开启鼠标光效尾迹",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_trail_style": {
+        "condition": "mouse_trail_enabled.value",
+        "index": 0,
+        "options": [
+          {
+            "label": "主题专属（银紫声波微粒）",
+            "value": "theme"
+          },
+          {
+            "label": "柔和流光尾迹（Ribbon）",
+            "value": "ribbon"
+          },
+          {
+            "label": "极简柔光跟随（Halo）",
+            "value": "halo"
+          }
+        ],
+        "order": 236,
+        "text": "鼠标光效样式",
+        "type": "combo",
+        "value": "theme"
+      },
+      "mouse_trail_color": {
+        "condition": "mouse_trail_enabled.value",
+        "order": 237,
+        "text": "鼠标光效颜色",
+        "type": "color",
+        "value": "0.655 0.545 0.98"
+      },
+      "mouse_trail_size": {
+        "condition": "mouse_trail_enabled.value",
+        "editable": true,
+        "max": 12,
+        "min": 2,
+        "order": 238,
+        "text": "鼠标光效大小",
+        "type": "slider",
+        "value": 5
+      },
+      "mouse_click_ripple": {
+        "order": 239,
+        "text": "点击产生声波脉冲波纹",
+        "type": "bool",
+        "value": true
+      },
+      "show_hud": {
+        "order": 250,
+        "text": "显示右下角快捷控制胶囊",
+        "type": "bool",
+        "value": false
+      }
+    },
+    "supportsaudioprocessing": true
+  },
+  "preview": "preview.jpg",
+  "tags": [
+    "Anime",
+    "Music"
+  ],
+  "title": "Kimi · 乐之音 琴 (1080p 60FPS | WebM 完整视频 · Kimi 录音室元素 · XYZ 组件)",
+  "type": "web",
+  "version": 4,
+  "visibility": "public"
+}

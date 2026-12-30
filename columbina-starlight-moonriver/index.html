@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月蚀圣堂｜哥伦比娅于星河深处轻揽银月 — v3.5 4K 60FPS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-quality="ultra" data-source="layered" data-canvas="starthread_art" data-form="starthread" data-river="dynamic" data-planets="dynamic" data-backdrop="minimal">
+  <main id="stage" class="stage" aria-label="哥伦比娅-星丝揽月·望月星河 动态壁纸舞台">
+    <div id="scene-rig" class="scene-rig">
+      <!-- 画卷 A：星丝揽月 原画底图（3840x2160 无月，纯净无红带） -->
+      <img
+        id="bg-columbina"
+        class="rig-layer art-layer bg-columbina"
+        src="assets/bg_columbina_4k.webp"
+        alt="哥伦比娅 星丝揽月 4K 原画"
+        decoding="async"
+      />
+
+      <!-- 画卷 B 静态 fallback / 静态模式 4K 底图 -->
+      <img
+        id="bg-moonriver"
+        class="rig-layer art-layer bg-moonriver"
+        data-src="assets/bg_moonriver_4k.webp"
+        alt="哥伦比娅 望月星河 4K 黄金满月"
+        decoding="async"
+      />
+      <img
+        id="bg-moonriver-eclipse"
+        class="rig-layer art-layer bg-moonriver-eclipse"
+        data-src="assets/bg_moonriver_eclipse_4k.webp"
+        alt="哥伦比娅 望月星河 4K 绯红月蚀"
+        decoding="async"
+      />
+
+      <!-- 画卷 B 动态 WebGL 1.0 液态丝绸流动星河 + 原画红绸微晃 + 渐进月蚀（<=1920x1080 单次绘制） -->
+      <canvas id="mr-gl-canvas" class="rig-layer mr-gl-canvas" aria-hidden="true"></canvas>
+
+      <!-- 备用视频源（懒加载） -->
+      <video
+        id="bg-video"
+        class="rig-layer bg-video hidden"
+        poster="assets/bg_columbina_4k.webp"
+        autoplay
+        loop
+        muted
+        playsinline
+        preload="none"
+      ></video>
+
+      <!-- 后景画布：羽后双环（严格在遮罩后方）+ 星丝揽月银河粒子与后半星丝 -->
+      <canvas id="back-canvas" class="rig-layer fx-layer" aria-hidden="true"></canvas>
+
+      <!-- 人物头部与白羽前景遮罩 -->
+      <img
+        id="head-occluder-st"
+        class="rig-layer head-occluder-st"
+        src="assets/head_wings_occluder.webp"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+      <img
+        id="head-occluder-mr"
+        class="rig-layer head-occluder-mr"
+        data-src="assets/mr_head_occluder.webp"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+
+      <!-- 前景画布：3D 月球 + 前半星丝 + 实拍纹理浮星/土星环/波纹倒影 + 依次亮起引力波 + 微尘 -->
+      <canvas id="front-canvas" class="rig-layer fx-layer" aria-hidden="true"></canvas>
+
+      <!-- 星丝揽月 玉手/手臂层 -->
+      <img
+        id="hand-overlay"
+        class="rig-layer hand-overlay"
+        src="assets/hand_touch_4k.webp"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+
+      <div id="rig-ambient" class="rig-layer rig-ambient" aria-hidden="true"></div>
+    </div>
+
+    <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 左上角极简状态角标 -->
+    <div id="status-badges" class="status-badges" aria-hidden="true">
+      <div id="form-badge" class="badge-pill liquid-glass-mini">
+        <span id="form-badge-dot" class="badge-dot"></span>
+        <span id="canvas-badge-name" class="badge-canvas">星丝揽月</span>
+        <span class="badge-div">·</span>
+        <span id="form-badge-text" class="badge-text">银月</span>
+        <span id="mode-badge-tag" class="badge-tag">24H</span>
+      </div>
+      <div id="fps-badge" class="badge-pill liquid-glass-mini hidden">
+        <span id="fps-value" class="badge-mono">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- 右上角浏览器专属导航胶囊（主题总览在 Wallpaper Engine 内自动隐藏） -->
+    <div id="top-right-links" class="top-right-links">
+      <a id="hub-back-pill" class="hub-back-pill liquid-glass-mini" href="../" title="返回壁纸预览总站">← 预览总站</a>
+      <a id="gallery-link" class="gallery-link liquid-glass-mini hidden" href="preview.html" title="浏览全部主题形态缩略图">☰ 主题总览</a>
+    </div>
+
+    <!-- 桌面信息组件 -->
+    <section id="widget-stage" class="widget-stage" aria-label="桌面信息组件">
+      <div id="widget-root" class="widget-root">
+        <div id="widget-greeting" class="widget-greeting">
+          <span class="greeting-dot" aria-hidden="true"></span>
+          <span id="greeting-text" class="greeting-text">银丝轻抚 · 清昼</span>
+          <span id="greeting-en" class="greeting-en">STARTHREAD SILVER</span>
+        </div>
+
+        <div id="widget-clock" class="widget-clock" data-layout="inline">
+          <div class="clock-main">
+            <span id="clock-hh" class="clock-hh">18</span><span id="clock-colon" class="clock-colon">:</span><span id="clock-mm" class="clock-mm">30</span>
+          </div>
+          <div class="clock-side">
+            <span id="clock-sec" class="clock-sec">00s</span>
+            <span id="clock-ampm" class="clock-ampm hidden">PM</span>
+          </div>
+        </div>
+
+        <div id="widget-audio-wrap" class="widget-audio-wrap">
+          <canvas id="mini-audio-canvas" class="mini-audio-canvas" width="210" height="22" aria-hidden="true"></canvas>
+        </div>
+
+        <div id="widget-date" class="widget-date">
+          <span id="date-text" class="date-text">30 DEC 2026</span>
+        </div>
+
+        <div id="widget-week" class="widget-week">
+          <span id="week-text" class="week-text">W E D N E S D A Y</span>
+        </div>
+
+        <div class="widget-divider" aria-hidden="true"></div>
+
+        <div id="widget-custom-text" class="widget-custom-text">
+          <p id="custom-text-1" class="custom-text-1">哥伦比娅 · 星丝揽月</p>
+          <p id="custom-text-2" class="custom-text-2">倘若繁星能够流动，便随月汐入星河。</p>
+        </div>
+
+        <div id="widget-media" class="widget-media liquid-glass-mini hidden">
+          <img id="media-cover" class="media-cover hidden" alt="" />
+          <div class="media-meta">
+            <span class="media-status">
+              <span class="media-dot" aria-hidden="true"></span>
+              <span id="media-state-label">NOW PLAYING</span>
+            </span>
+            <p id="media-title" class="media-title">—</p>
+            <p id="media-artist" class="media-artist"></p>
+            <div class="media-progress-track">
+              <div id="media-progress-fill" class="media-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 液态玻璃浮动切换胶囊 & 24 小时时间轴抽屉 -->
+    <aside id="liquid-dock" class="liquid-dock" aria-label="双画卷切换、五形态与 24 小时时间轴">
+      <div id="dock-drawer" class="dock-drawer liquid-glass collapsed">
+        <div class="drawer-header">
+          <div class="drawer-title-group">
+            <span class="drawer-spark">✦</span>
+            <span class="drawer-title">双画卷与 24 小时星河时间轴</span>
+            <span id="timeline-readout" class="timeline-readout">实时 · --:--</span>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="btn-timeline-auto" type="button" class="mini-pill active" title="随现实时间自动切换形态与画卷">24h 自动</button>
+            <button id="btn-timeline-demo" type="button" class="mini-pill" title="演示轮播全部 5 种形态">轮播演示</button>
+            <button id="btn-drawer-close" type="button" class="icon-mini-btn" title="收起">▾</button>
+          </div>
+        </div>
+
+        <div class="timeline-wrap">
+          <div id="timeline-track" class="timeline-track" role="slider" aria-label="24 小时形态时间轴" aria-valuemin="0" aria-valuemax="24" tabindex="0">
+            <div id="timeline-segments" class="timeline-segments"></div>
+            <div id="timeline-needle" class="timeline-needle">
+              <span id="timeline-needle-label" class="timeline-needle-label">12:00</span>
+            </div>
+          </div>
+          <div class="timeline-ticks">
+            <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
+          </div>
+          <div id="timeline-legend" class="timeline-legend"></div>
+        </div>
+
+        <div class="drawer-controls">
+          <div class="ctrl-group">
+            <span class="ctrl-label">画卷</span>
+            <div class="seg-mini">
+              <button type="button" data-canvas-btn="starthread_art" class="seg-btn active">星丝揽月</button>
+              <button type="button" data-canvas-btn="moonriver_art" class="seg-btn">望月星河</button>
+              <button type="button" data-canvas-btn="auto" class="seg-btn">自动</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">星海</span>
+            <div class="seg-mini">
+              <button type="button" data-river-btn="dynamic" class="seg-btn active">流动</button>
+              <button type="button" data-river-btn="static" class="seg-btn">静态</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">行星</span>
+            <div class="seg-mini">
+              <button type="button" data-planets-btn="dynamic" class="seg-btn active">公转</button>
+              <button type="button" data-planets-btn="static" class="seg-btn">悬停</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">性能</span>
+            <div class="seg-mini">
+              <button type="button" data-quality="ultra" class="seg-btn active">高清</button>
+              <button type="button" data-quality="balanced" class="seg-btn">流畅</button>
+              <button type="button" data-quality="eco" class="seg-btn">省电</button>
+            </div>
+          </div>
+          <div class="ctrl-group ctrl-slider">
+            <span class="ctrl-label">星海渐透</span>
+            <input id="slider-mirror" type="range" min="0" max="100" value="72" aria-label="星海渐透度" />
+            <span id="label-mirror" class="ctrl-num">72%</span>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">配乐</span>
+            <div class="seg-mini">
+              <button type="button" data-ost="lullaby" class="seg-btn active">伴月同眠</button>
+              <button type="button" data-ost="tides" class="seg-btn">月背潮汐</button>
+              <button type="button" data-ost="columbina_bgm" class="seg-btn">少女BGM</button>
+              <button type="button" data-ost="off" class="seg-btn">静音</button>
+            </div>
+          </div>
+        </div>
+        <p class="drawer-hint">单击月面：月汐引力波依次点亮浮星 ｜ 长按月面：渐进变红月/变回正常，松手缓慢退回 ｜ 双击月面：渐进固定红月/正常 ｜ 悬停原画红绸微微轻晃</p>
+      </div>
+
+      <div class="dock-bar liquid-glass">
+        <div class="dock-canvas-switch" role="group" aria-label="双画卷切换">
+          <button type="button" class="canvas-chip active" data-canvas-chip="starthread_art">星丝揽月</button>
+          <button type="button" class="canvas-chip" data-canvas-chip="moonriver_art">望月星河</button>
+          <button type="button" class="canvas-chip" data-canvas-chip="auto">自动</button>
+        </div>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <div class="dock-forms" role="tablist" aria-label="五形态切换">
+          <button type="button" class="form-chip active" data-form="starthread"><span class="chip-swatch" style="--sw:#c9dcff"></span><span>银月</span></button>
+          <button type="button" class="form-chip" data-form="moonriver"><span class="chip-swatch" style="--sw:#ffd982"></span><span>金月</span></button>
+          <button type="button" class="form-chip" data-form="crimson_eclipse"><span class="chip-swatch" style="--sw:#ff4d36"></span><span>月蚀</span></button>
+          <button type="button" class="form-chip" data-form="starlight_mirror"><span class="chip-swatch" style="--sw:#7ca2d6"></span><span>暗镜</span></button>
+          <button type="button" class="form-chip" data-form="aurora_dawn"><span class="chip-swatch" style="--sw:#f0b8df"></span><span>晨月</span></button>
+        </div>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <button id="btn-drawer-toggle" type="button" class="dock-toggle-btn" title="展开/收起 24 小时时间轴与快捷设置">
+          <span class="toggle-icon">◔</span>
+          <span id="dock-time-label">24h</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

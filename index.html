@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>wallpaper-themes · 全部 10 款动态壁纸统一在线预览总站</title>
+  <meta name="description" content="OriginJinMu 动态壁纸统一在线互动预览总站 — 收录全部 10 款 Wallpaper Engine 与视觉壁纸作品的轻量网页互动预览。" />
+  <style>
+    :root {
+      --bg: #060711;
+      --surface: rgba(255, 255, 255, 0.065);
+      --surface-strong: rgba(16, 18, 34, 0.72);
+      --border: rgba(255, 255, 255, 0.16);
+      --border-hover: rgba(186, 214, 255, 0.48);
+      --accent: #98ceff;
+      --violet: #ba8eff;
+      --gold: #ffdca8;
+      --text: #f5f8ff;
+      --muted: rgba(218, 226, 245, 0.76);
+      --dim: rgba(190, 202, 232, 0.56);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 75% 55% at 14% 8%, rgba(112, 168, 255, 0.22), transparent 62%),
+        radial-gradient(ellipse 68% 52% at 88% 12%, rgba(166, 112, 240, 0.18), transparent 60%),
+        radial-gradient(ellipse 70% 60% at 62% 94%, rgba(102, 148, 230, 0.16), transparent 65%),
+        var(--bg);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+      background-image:
+        radial-gradient(1px 1px at 12% 24%, rgba(255,255,255,0.85), transparent 50%),
+        radial-gradient(1.2px 1.2px at 28% 72%, rgba(180,218,255,0.8), transparent 50%),
+        radial-gradient(1px 1px at 44% 18%, rgba(255,255,255,0.75), transparent 50%),
+        radial-gradient(1.4px 1.4px at 66% 32%, rgba(212,188,255,0.75), transparent 50%),
+        radial-gradient(1px 1px at 81% 62%, rgba(255,255,255,0.8), transparent 50%),
+        radial-gradient(1.2px 1.2px at 92% 26%, rgba(168,214,255,0.7), transparent 50%),
+        radial-gradient(1px 1px at 21% 88%, rgba(255,230,188,0.65), transparent 50%),
+        radial-gradient(1px 1px at 56% 84%, rgba(255,255,255,0.7), transparent 50%),
+        radial-gradient(1.3px 1.3px at 74% 8%, rgba(255,255,255,0.65), transparent 50%),
+        radial-gradient(1px 1px at 36% 48%, rgba(196,216,255,0.6), transparent 50%);
+      background-size: 460px 380px;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 52px 24px 68px;
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+    }
+
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: #e6efff;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(16px) saturate(140%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      box-shadow: 0 0 12px rgba(152, 206, 255, 0.9);
+    }
+
+    h1 {
+      font-size: clamp(30px, 4.4vw, 48px);
+      font-weight: 720;
+      letter-spacing: 0.015em;
+      background: linear-gradient(135deg, #ffffff 0%, #cce4ff 52%, #d8c0ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      line-height: 1.18;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .stat-chip {
+      font-size: 12.5px;
+      color: rgba(232, 240, 255, 0.86);
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .stat-chip strong { color: #ffffff; font-weight: 650; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(16px);
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(226, 234, 252, 0.84);
+      font-size: 13px;
+      font-weight: 560;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: #fff;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(152, 206, 255, 0.34), rgba(186, 142, 255, 0.36));
+      border-color: rgba(255, 255, 255, 0.56);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .org-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .org-link {
+      text-decoration: none;
+      font-size: 12.5px;
+      color: rgba(224, 234, 255, 0.85);
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      transition: all 0.2s ease;
+    }
+
+    .org-link:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.38);
+      color: #fff;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 22px;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 24px;
+      overflow: hidden;
+      background: linear-gradient(155deg, rgba(255,255,255,0.11) 0%, rgba(16,18,34,0.60) 54%, rgba(9,11,22,0.78) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(18px) saturate(145%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      border-color: var(--border-hover);
+      box-shadow: 0 28px 66px rgba(0, 0, 0, 0.52), 0 0 28px rgba(146, 196, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    }
+
+    .card.hidden { display: none; }
+
+    .cover-wrap {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0b0d1b;
+    }
+
+    .cover {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card:hover .cover { transform: scale(1.045); }
+
+    .cover-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: #f4f8ff;
+      background: rgba(8, 10, 22, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(10px);
+    }
+
+    .cover-badge.gallery {
+      background: rgba(44, 24, 62, 0.66);
+      border-color: rgba(214, 178, 255, 0.38);
+      color: #f2e4ff;
+    }
+
+    .card-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(152, 206, 255, 0.14);
+      border: 1px solid rgba(152, 206, 255, 0.34);
+      color: #dcebff;
+    }
+
+    .tag.violet {
+      background: rgba(186, 142, 255, 0.16);
+      border-color: rgba(186, 142, 255, 0.38);
+      color: #ecdeff;
+    }
+
+    .tag.gold {
+      background: rgba(255, 212, 148, 0.14);
+      border-color: rgba(255, 212, 148, 0.36);
+      color: #ffe8c2;
+    }
+
+    .card h2 {
+      font-size: 17.5px;
+      font-weight: 660;
+      line-height: 1.35;
+      color: #ffffff;
+    }
+
+    .card p {
+      font-size: 13.2px;
+      line-height: 1.62;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .btn {
+      flex: 1 1 auto;
+      text-align: center;
+      text-decoration: none;
+      font-size: 12.6px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(152, 206, 255, 0.34), rgba(186, 142, 255, 0.36));
+      border: 1px solid rgba(255, 255, 255, 0.50);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px rgba(0, 0, 0, 0.24);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(152, 206, 255, 0.48), rgba(186, 142, 255, 0.50));
+      border-color: rgba(255, 255, 255, 0.72);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid rgba(255, 255, 255, 0.19);
+      color: rgba(238, 244, 255, 0.90);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.36);
+      color: #fff;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.75;
+      color: var(--dim);
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    footer a {
+      color: rgba(190, 218, 255, 0.85);
+      text-decoration: none;
+    }
+
+    footer a:hover { color: #ffffff; text-decoration: underline; }
+
+    @media (max-width: 680px) {
+      .wrap { padding: 36px 16px 52px; }
+      .grid { grid-template-columns: 1fr; }
+      .toolbar { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <header class="hero">
+      <div class="pill-badge"><span class="dot"></span><span>WALLPAPER-THEMES · UNIFIED WEB PREVIEW</span></div>
+      <h1>动态壁纸统一在线预览总站</h1>
+      <p class="subtitle">
+        一站浏览全部 <strong>10 款</strong> Wallpaper Engine 与视觉动态壁纸的轻量网页互动预览。
+        本站仅托管压缩静态图与前端交互组件，所有 <strong>4K 无损原图、完整动态视频与工程源码</strong> 均存放于私有归档总库。
+      </p>
+      <div class="stats-row">
+        <span class="stat-chip"><strong>10</strong> 款完整收录</span>
+        <span class="stat-chip"><strong>8</strong> 款交互动态壁纸</span>
+        <span class="stat-chip"><strong>2</strong> 款纯观赏画廊</span>
+        <span class="stat-chip"><strong>8</strong> 款已上架 Steam 创意工坊</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="filter-tabs" role="tablist" aria-label="作品筛选">
+        <button class="tab-btn active" type="button" data-filter="all">全部 10 款</button>
+        <button class="tab-btn" type="button" data-filter="interactive">交互动态壁纸 (8)</button>
+        <button class="tab-btn" type="button" data-filter="gallery">纯观赏画廊 (2)</button>
+      </div>
+      <div class="org-links">
+        <a class="org-link" href="https://github.com/wallpaper-themes" target="_blank" rel="noopener">组织主页</a>
+        <a class="org-link" href="https://github.com/wallpaper-themes/wallpaper-themes" target="_blank" rel="noopener">私有总库（仅本人）</a>
+      </div>
+    </div>
+
+    <section class="grid" id="gallery-grid">
+      <!-- 1. 星月夜 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="starry-moonlit-night/">
+          <img class="cover" src="starry-moonlit-night/preview.jpg" alt="星月夜封面预览" loading="eager" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag">阿哈拟人 · 执月回眸</span>
+            <span class="tag violet">WebGL 微动 · 互动眨眼</span>
+            <span class="tag">液态玻璃月历</span>
+          </div>
+          <h2>《星月夜》</h2>
+          <p>《崩坏：星穹铁道》欢愉星神「阿哈」拟人少女 · 棋盘格礼帽回眸掌托新月；内置一镜到底 GPU 运镜入场、实时风场拂发微动、自然眨眼与液态玻璃时钟月历。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="starry-moonlit-night/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866284223" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/starry-moonlit-night" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. 时变·三香 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="tri-theme/index.html?webpreview=1">
+          <img class="cover" src="tri-theme/preview.jpg" alt="时变·三香封面预览" loading="eager" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag">守岸人 · 穹妹 · Miku</span>
+            <span class="tag">24h 三角色轮换</span>
+            <span class="tag violet">12h/24h 竖向滑轨</span>
+          </div>
+          <h2>【时变·三香】守岸人·春日野穹·白色艺术Miku</h2>
+          <p>清晨守岸人（冰蓝微尘）、午间春日野穹（暖金浮粉）、晚间白艺术 Miku（纯白花瓣）随现实时间自动切换，支持昼夜光影连续渐变、时间轴拖动预览与 10 款音频频谱。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="tri-theme/index.html?webpreview=1">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866343147" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/wallpaper-tri-time-liquid-glass" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. 白花十四行诗 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="miku-whiteart/">
+          <img class="cover" src="miku-whiteart/preview.jpg" alt="白花十四行诗封面预览" loading="eager" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">初音未来 · 白花海</span>
+            <span class="tag violet">5 色光阴流转</span>
+            <span class="tag">放大版液态玻璃</span>
+          </div>
+          <h2>《白花十四行诗｜初音于五色光阴中静立》</h2>
+          <p>晨曦雾蓝 → 晴昼纯白 → 琥珀流金 → 紫岚轻纱 → 幽紫月华五套精调色调流转，搭配 12h/24h 液态玻璃时间滑轨、月历卡片与柔和花瓣微尘光效。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="miku-whiteart/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866335627" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/wallpaper-miku-whiteart-time" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. 灰烬礼拜堂 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="chapel-of-ashes/">
+          <img class="cover" src="chapel-of-ashes/preview.jpg" alt="灰烬礼拜堂封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag">巴洛克 × 哥特圣歌</span>
+            <span class="tag violet">7 首内置圣歌</span>
+            <span class="tag">振翅白鸽 · 10 频谱</span>
+          </div>
+          <h2>《灰烬礼拜堂｜天使在无人的教堂唱歌》</h2>
+          <p>废墟教堂白翼天使执剑垂首，内置 7 首圣歌播放器、10 款圣歌音频频谱、逆光振翅白鸽与《光轮拾遗》双章文案晨金/暮蓝光影联动。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="chapel-of-ashes/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866308972" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/chapel-of-ashes" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. 月蚀圣堂 · 哥伦比娅 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="columbina-starlight-moonriver/preview.html">
+          <img class="cover" src="columbina-starlight-moonriver/preview.jpg" alt="月蚀圣堂 · 哥伦比娅封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">原神 · 哥伦比娅</span>
+            <span class="tag">五形态 · 月蚀互动</span>
+            <span class="tag">27 颗行星公转</span>
+          </div>
+          <h2>《月蚀圣堂｜哥伦比娅于星河深处轻揽银月》</h2>
+          <p>双画卷与五种月相形态切换、12 款音频频谱、单击月汐/长按绯红月蚀/双击血月互动，以及可独立开关的液态丝绸流动星河与真实月壤纹理行星公转。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="columbina-starlight-moonriver/preview.html">🌐 主题总览</a>
+            <a class="btn btn-ghost" href="columbina-starlight-moonriver/">✨ 全屏互动</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866319945" target="_blank" rel="noopener">🎮 工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/columbina-starlight-moonriver" target="_blank" rel="noopener">📦 分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 6. 伊蕾娜 · 无言之屏 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="elaina-starlight-petals/">
+          <img class="cover" src="elaina-starlight-petals/preview.jpg" alt="伊蕾娜 · 无言之屏封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">魔女之旅 · 伊蕾娜</span>
+            <span class="tag">5 种天气 · 3 静帧</span>
+            <span class="tag">12 款频谱演示</span>
+          </div>
+          <h2>《伊蕾娜 · 无言之屏》</h2>
+          <p>灰之魔女伊蕾娜星环落樱三组静帧与 3D 景深视差；左上角控制台可实时切换 3 姿态、5 种动态天气、12 款音频频谱（内置合成演示）与磨砂/无框组件样式。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="elaina-starlight-petals/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866436071" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/elaina-starlight-petals" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 7. Kimi · 乐之音 琴 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="kimi-yue-zhi-yin-qin/">
+          <img class="cover" src="kimi-yue-zhi-yin-qin/preview.jpg" alt="Kimi · 乐之音 琴封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag gold">暗调录音室 · 吉他</span>
+            <span class="tag">4 时段光影</span>
+            <span class="tag">实时月相 · VU 频谱</span>
+          </div>
+          <h2>《Kimi · 乐之音 琴》</h2>
+          <p>暗调演播室抱吉他少女与黑胶棱镜刻度环；网页控制台支持切换四段录音室时段氛围、磨砂/无框组件、构图缩放、合成 VU 频谱与示例媒体卡片。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="kimi-yue-zhi-yin-qin/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864930230" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-yue-zhi-yin-qin" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 8. Kimi · 月下钢琴曲丨月与棱镜 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="kimi-moonlight-prism/">
+          <img class="cover" src="kimi-moonlight-prism/preview.jpg" alt="Kimi · 月下钢琴曲封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag gold">星空钢琴 · 三棱镜</span>
+            <span class="tag">4 月华氛围</span>
+            <span class="tag violet">棱镜谐波频谱</span>
+          </div>
+          <h2>《Kimi · 月下钢琴曲丨月与棱镜》</h2>
+          <p>月夜星空下的钢琴与彩虹棱镜光束，右上悬浮天体星盘折射环；支持四段月华氛围切换、实时天文月相、合成棱镜谐波频谱与示例媒体卡片预览。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="kimi-moonlight-prism/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864941524" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-moonlight-prism" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 9. 暗黑童话诗集 -->
+      <article class="card" data-category="gallery">
+        <a class="cover-wrap" href="dark-fairy-tale-p1/">
+          <img class="cover" src="dark-fairy-tale-p1/preview.jpg" alt="暗黑童话诗集封面预览" loading="lazy" />
+          <span class="cover-badge gallery">纯观赏画廊</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">鲸尾少女 · 十幕横卷</span>
+            <span class="tag">Ken Burns 轮映</span>
+            <span class="tag">横向全景巡航</span>
+          </div>
+          <h2>《暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）》</h2>
+          <p>原创暗黑童话「鲸尾少女」十幕连画交互长廊，支持电影感轮映与横卷巡航双模式、毛玻璃胶片条跳转、快捷键导航与银蓝星雪微粒氛围（未上创意工坊）。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="dark-fairy-tale-p1/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/dark-fairy-tale-p1" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 10. Carbon · Live2D动态壁纸 -->
+      <article class="card" data-category="gallery">
+        <a class="cover-wrap" href="live2d-40s-1080p/">
+          <img class="cover" src="live2d-40s-1080p/preview.jpg" alt="Carbon · Live2D动态壁纸封面预览" loading="lazy" />
+          <span class="cover-badge gallery">纯观赏画廊</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">猫耳异瞳 · Carbon</span>
+            <span class="tag gold">虹光棱镜 · 黎曼公式</span>
+            <span class="tag">3D 视差呼吸</span>
+          </div>
+          <h2>Carbon · Live2D动态壁纸</h2>
+          <p>原创猫耳异瞳少女「Carbon」手托虹光六角棱镜与黎曼猜想 ζ(s) 公式；支持 3D 鼠标视差呼吸、棱镜星环粒子、浮动公式与可开关极简时钟（完整 40s 视频存于私有总库）。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="live2d-40s-1080p/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/live2d-40s-1080p" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <div>
+        Created by <strong>OriginJinMu</strong> · 全部 10 款动态壁纸统一托管于
+        <a href="https://github.com/wallpaper-themes/wallpaper-themes.github.io" target="_blank" rel="noopener">wallpaper-themes.github.io</a>
+      </div>
+      <div>
+        完整 4K 无损静帧、原始动态视频与工程包存放于私有总库
+        <a href="https://github.com/wallpaper-themes/wallpaper-themes" target="_blank" rel="noopener">wallpaper-themes/wallpaper-themes</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.tab-btn');
+      const cards = document.querySelectorAll('#gallery-grid .card');
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const filter = tab.dataset.filter;
+          tabs.forEach((t) => t.classList.toggle('active', t === tab));
+          cards.forEach((card) => {
+            const match = filter === 'all' || card.dataset.category === filter;
+            card.classList.toggle('hidden', !match);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

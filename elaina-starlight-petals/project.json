@@ -1,0 +1,1080 @@
+{
+  "contentrating": "Everyone",
+  "description": "《魔女之旅》灰之魔女·伊蕾娜（Elaina）4K 60FPS 无缝循环动态壁纸。内置 3 张 4K 无损静帧切换、五种动态天气（晴/雨/暴雨/雪/雾）、12 种高清暗底描边音频频谱风格（高密度星环/经典星环/底部圆弧/多层流动波浪/粗线条能量柱/左右边屏/双侧对称/顶部星幕/经典柱状/双向波形/极简丝带，针对人声与音乐优化）、可自定义时间/日期/星期/台词文字、星环音频脉动光环、远景飞鸟、景深 3D 视差、魔法星屑鼠标尾迹与高清/省电多档切换。",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "audio_bar_color": {
+        "condition": "audio_bar_enabled.value",
+        "index": 23,
+        "order": 123,
+        "text": "音频条颜色 / Bar Color",
+        "type": "color",
+        "value": "0.92 0.89 1"
+      },
+      "audio_bar_enabled": {
+        "index": 21,
+        "order": 121,
+        "text": "主音频条显示（支持人声/音乐实时律动）",
+        "type": "bool",
+        "value": true
+      },
+      "audio_bar_opacity": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "index": 24,
+        "max": 100,
+        "min": 10,
+        "order": 124,
+        "text": "音频条不透明度（%）",
+        "type": "slider",
+        "value": 90
+      },
+      "audio_bar_scale": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "index": 40,
+        "max": 160,
+        "min": 50,
+        "order": 140,
+        "text": "音频条大小缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "audio_bar_sensitivity": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "fraction": true,
+        "index": 37,
+        "max": 3,
+        "min": 0.4,
+        "order": 137,
+        "precision": 2,
+        "step": 0.05,
+        "text": "人声/音频灵敏度",
+        "type": "slider",
+        "value": 1.45
+      },
+      "audio_bar_style": {
+        "condition": "audio_bar_enabled.value",
+        "index": 32,
+        "options": [
+          {
+            "label": "高密度星环射线 (Halo Dense · 144线)",
+            "value": "halo_dense"
+          },
+          {
+            "label": "星环全圆频谱（清晰强化）(Halo Ring)",
+            "value": "halo_ring"
+          },
+          {
+            "label": "底部圆弧星幕条 (Arc Bottom)",
+            "value": "arc_bottom"
+          },
+          {
+            "label": "流动多层波浪频谱 (Wave Ocean)",
+            "value": "wave_ocean"
+          },
+          {
+            "label": "粗线条能量柱 (Bold Blocks)",
+            "value": "bold_blocks"
+          },
+          {
+            "label": "左侧边纵列音频条 (Side Left)",
+            "value": "side_left"
+          },
+          {
+            "label": "右侧边纵列音频条 (Side Right)",
+            "value": "side_right"
+          },
+          {
+            "label": "左右双侧对称边屏音频 (Dual Sides)",
+            "value": "dual_sides"
+          },
+          {
+            "label": "顶部星幕垂落音频 (Top Curtain)",
+            "value": "top_curtain"
+          },
+          {
+            "label": "经典底部直列频谱 (Classic Bars)",
+            "value": "classic_bars"
+          },
+          {
+            "label": "双向对称星光波形 (Mirror Wave)",
+            "value": "mirror_wave"
+          },
+          {
+            "label": "极简星轨声波线 (Minimal Line)",
+            "value": "minimal_line"
+          }
+        ],
+        "order": 132,
+        "text": "音频条风格（12 款）/ Visualizer Style",
+        "type": "combo",
+        "value": "halo_dense"
+      },
+      "audio_bar_x": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "index": 38,
+        "max": 100,
+        "min": 0,
+        "order": 138,
+        "text": "音频条位置 X（%）",
+        "type": "slider",
+        "value": 62
+      },
+      "audio_bar_y": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "index": 39,
+        "max": 100,
+        "min": 0,
+        "order": 139,
+        "text": "音频条位置 Y（%）",
+        "type": "slider",
+        "value": 96
+      },
+      "audio_halo_brightness": {
+        "condition": "audio_halo_enabled.value",
+        "editable": true,
+        "index": 43,
+        "max": 100,
+        "min": 10,
+        "order": 143,
+        "text": "音频光环亮度（%）",
+        "type": "slider",
+        "value": 55
+      },
+      "audio_halo_enabled": {
+        "index": 42,
+        "order": 142,
+        "text": "星环音频脉动光环",
+        "type": "bool",
+        "value": true
+      },
+      "audio_halo_radius": {
+        "condition": "audio_halo_enabled.value",
+        "editable": true,
+        "index": 44,
+        "max": 160,
+        "min": 50,
+        "order": 144,
+        "text": "音频光环半径缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "audio_muted": {
+        "index": 88,
+        "order": 188,
+        "text": "视频原声静音（Mute）",
+        "type": "bool",
+        "value": true
+      },
+      "audio_react_scale": {
+        "editable": true,
+        "index": 45,
+        "max": 15,
+        "min": 0,
+        "order": 145,
+        "text": "组件随音频律动缩放（拉至 0 关闭）",
+        "type": "slider",
+        "value": 6
+      },
+      "audio_volume": {
+        "editable": true,
+        "index": 89,
+        "max": 100,
+        "min": 0,
+        "order": 189,
+        "text": "视频原声音量（%）",
+        "type": "slider",
+        "value": 35
+      },
+      "audio_widget_bar": {
+        "index": 41,
+        "order": 141,
+        "text": "组件内嵌迷你音频条",
+        "type": "bool",
+        "value": true
+      },
+      "clock_24h": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 61,
+        "order": 161,
+        "text": "使用 24 小时制",
+        "type": "bool",
+        "value": true
+      },
+      "clock_color": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 64,
+        "order": 164,
+        "text": "时间颜色",
+        "type": "color",
+        "value": "0.96 0.96 1"
+      },
+      "clock_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 59,
+        "order": 159,
+        "text": "显示时间组件",
+        "type": "bool",
+        "value": true
+      },
+      "clock_font": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 62,
+        "options": [
+          {
+            "label": "星旅细体 (Light)",
+            "value": "light"
+          },
+          {
+            "label": "优雅衬线 (Serif)",
+            "value": "serif"
+          },
+          {
+            "label": "艺术手写 (Hand)",
+            "value": "hand"
+          },
+          {
+            "label": "精密等宽 (Mono)",
+            "value": "mono"
+          }
+        ],
+        "order": 162,
+        "text": "时间字体",
+        "type": "combo",
+        "value": "light"
+      },
+      "clock_ox": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "index": 66,
+        "max": 160,
+        "min": -160,
+        "order": 166,
+        "text": "时间微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "clock_oy": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "index": 67,
+        "max": 160,
+        "min": -160,
+        "order": 167,
+        "text": "时间微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "clock_sec_color": {
+        "condition": "widget_enabled.value && clock_enabled.value && clock_seconds.value",
+        "index": 65,
+        "order": 165,
+        "text": "秒数颜色",
+        "type": "color",
+        "value": "0.85 0.78 1"
+      },
+      "clock_seconds": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "index": 60,
+        "order": 160,
+        "text": "显示秒数（13s 角标）",
+        "type": "bool",
+        "value": true
+      },
+      "clock_size": {
+        "condition": "widget_enabled.value && clock_enabled.value",
+        "editable": true,
+        "index": 63,
+        "max": 130,
+        "min": 32,
+        "order": 163,
+        "text": "时间字号（px）",
+        "type": "slider",
+        "value": 68
+      },
+      "custom_text_1": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 45,
+        "order": 145,
+        "text": "自定义文字 1（主标题）",
+        "type": "textinput",
+        "value": "灰之魔女 · 伊蕾娜"
+      },
+      "custom_text_1_color": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 48,
+        "order": 148,
+        "text": "自定义文字 1 颜色",
+        "type": "color",
+        "value": "0.95 0.94 1"
+      },
+      "custom_text_1_size": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "index": 50,
+        "max": 48,
+        "min": 12,
+        "order": 150,
+        "text": "自定义文字 1 大小（px）",
+        "type": "slider",
+        "value": 24
+      },
+      "custom_text_2": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 46,
+        "order": 146,
+        "text": "自定义文字 2（副标题/台词）",
+        "type": "textinput",
+        "value": "不必理会我，我只是一介旅人罢了。"
+      },
+      "custom_text_2_color": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 49,
+        "order": 149,
+        "text": "自定义文字 2 颜色",
+        "type": "color",
+        "value": "0.88 0.80 0.95"
+      },
+      "custom_text_2_size": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "index": 51,
+        "max": 32,
+        "min": 10,
+        "order": 151,
+        "text": "自定义文字 2 大小（px）",
+        "type": "slider",
+        "value": 15
+      },
+      "custom_text_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 44,
+        "order": 144,
+        "text": "显示自定义文字",
+        "type": "bool",
+        "value": true
+      },
+      "custom_text_font": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "index": 47,
+        "options": [
+          {
+            "label": "优雅手写艺体 (Hand)",
+            "value": "hand"
+          },
+          {
+            "label": "典雅宋体 (Song)",
+            "value": "song"
+          },
+          {
+            "label": "现代极简 (Clean)",
+            "value": "clean"
+          }
+        ],
+        "order": 147,
+        "text": "自定义文字字体",
+        "type": "combo",
+        "value": "hand"
+      },
+      "custom_text_opacity": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "index": 52,
+        "max": 100,
+        "min": 20,
+        "order": 152,
+        "text": "自定义文字不透明度（%）",
+        "type": "slider",
+        "value": 92
+      },
+      "custom_text_ox": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "index": 53,
+        "max": 160,
+        "min": -160,
+        "order": 153,
+        "text": "自定义文字微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "custom_text_oy": {
+        "condition": "widget_enabled.value && custom_text_enabled.value",
+        "editable": true,
+        "index": 54,
+        "max": 160,
+        "min": -160,
+        "order": 154,
+        "text": "自定义文字微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "date_color": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "index": 72,
+        "order": 172,
+        "text": "日期颜色",
+        "type": "color",
+        "value": "0.90 0.90 0.98"
+      },
+      "date_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 68,
+        "order": 168,
+        "text": "显示日期组件",
+        "type": "bool",
+        "value": true
+      },
+      "date_font": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "index": 70,
+        "options": [
+          {
+            "label": "极简无衬线 (Clean)",
+            "value": "clean"
+          },
+          {
+            "label": "优雅衬线 (Serif)",
+            "value": "serif"
+          },
+          {
+            "label": "精密等宽 (Mono)",
+            "value": "mono"
+          }
+        ],
+        "order": 170,
+        "text": "日期字体",
+        "type": "combo",
+        "value": "clean"
+      },
+      "date_format": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "index": 69,
+        "options": [
+          {
+            "label": "英文格式 (29 DEC 2026)",
+            "value": "en"
+          },
+          {
+            "label": "数字格式 (2026 · 12 · 29)",
+            "value": "num"
+          },
+          {
+            "label": "中文格式 (2026年12月29日)",
+            "value": "zh"
+          }
+        ],
+        "order": 169,
+        "text": "日期格式",
+        "type": "combo",
+        "value": "en"
+      },
+      "date_ox": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "index": 73,
+        "max": 160,
+        "min": -160,
+        "order": 173,
+        "text": "日期微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "date_oy": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "index": 74,
+        "max": 160,
+        "min": -160,
+        "order": 174,
+        "text": "日期微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "date_size": {
+        "condition": "widget_enabled.value && date_enabled.value",
+        "editable": true,
+        "index": 71,
+        "max": 36,
+        "min": 12,
+        "order": 171,
+        "text": "日期字号（px）",
+        "type": "slider",
+        "value": 17
+      },
+      "dof_parallax": {
+        "index": 7,
+        "order": 107,
+        "text": "景深 3D 视差 / Depth of Field Parallax",
+        "type": "bool",
+        "value": true
+      },
+      "fit_mode": {
+        "index": 8,
+        "options": [
+          {
+            "label": "铺满屏幕（Cover）",
+            "value": "cover"
+          },
+          {
+            "label": "完整展示不裁切（Contain）",
+            "value": "contain"
+          }
+        ],
+        "order": 108,
+        "text": "画面适配方式",
+        "type": "combo",
+        "value": "cover"
+      },
+      "focus_x": {
+        "editable": true,
+        "index": 10,
+        "max": 100,
+        "min": 0,
+        "order": 110,
+        "text": "水平构图对焦 X（%）",
+        "type": "slider",
+        "value": 50
+      },
+      "focus_y": {
+        "editable": true,
+        "index": 11,
+        "max": 100,
+        "min": 0,
+        "order": 111,
+        "text": "垂直构图对焦 Y（%）",
+        "type": "slider",
+        "value": 50
+      },
+      "fps_enabled": {
+        "index": 57,
+        "order": 157,
+        "text": "显示当前帧率（FPS）",
+        "type": "bool",
+        "value": false
+      },
+      "fx_birds": {
+        "index": 18,
+        "order": 118,
+        "text": "远景飞鸟剪影",
+        "type": "bool",
+        "value": true
+      },
+      "fx_cloud_speed": {
+        "condition": "fx_fog.value",
+        "editable": true,
+        "fraction": true,
+        "index": 16,
+        "max": 3,
+        "min": 0.2,
+        "order": 116,
+        "precision": 2,
+        "step": 0.1,
+        "text": "云雾流动速度",
+        "type": "slider",
+        "value": 1
+      },
+      "fx_fog": {
+        "index": 15,
+        "order": 115,
+        "text": "淡雾与云层氛围",
+        "type": "bool",
+        "value": true
+      },
+      "fx_lightning": {
+        "condition": "weather_mode.value == 'rainstorm'",
+        "index": 17,
+        "order": 117,
+        "text": "暴雨天气 · 闪电特效",
+        "type": "bool",
+        "value": true
+      },
+      "fx_petals": {
+        "index": 14,
+        "order": 114,
+        "text": "落樱与光尘粒子",
+        "type": "bool",
+        "value": true
+      },
+      "fx_polish": {
+        "index": 19,
+        "order": 119,
+        "text": "星环柔光与电影暗角润色",
+        "type": "bool",
+        "value": true
+      },
+      "greeting_en": {
+        "condition": "widget_enabled.value && greeting_enabled.value",
+        "index": 56,
+        "order": 156,
+        "text": "早中晚英文双语显示",
+        "type": "bool",
+        "value": true
+      },
+      "greeting_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 55,
+        "order": 155,
+        "text": "早中晚问候显示",
+        "type": "bool",
+        "value": true
+      },
+      "grp_audio": {
+        "index": 20,
+        "order": 120,
+        "text": "🔊 音频感应设置 / Audio Visualizer",
+        "type": "group",
+        "value": ""
+      },
+      "grp_bgm": {
+        "index": 87,
+        "order": 187,
+        "text": "🎵 音乐与控制台 / Music & HUD",
+        "type": "group",
+        "value": ""
+      },
+      "grp_clock": {
+        "index": 58,
+        "order": 158,
+        "text": "⏰ 时间 / 日期 / 星期 / Clock",
+        "type": "group",
+        "value": ""
+      },
+      "grp_fx": {
+        "index": 13,
+        "order": 113,
+        "text": "✨ 特效设置 / Special Effects",
+        "type": "group",
+        "value": ""
+      },
+      "grp_main": {
+        "index": 0,
+        "order": 100,
+        "text": "⚙️ 主要设置 / Main Settings",
+        "type": "group",
+        "value": ""
+      },
+      "grp_mouse": {
+        "index": 82,
+        "order": 182,
+        "text": "🖱️ 鼠标交互设置 / Mouse Settings",
+        "type": "group",
+        "value": ""
+      },
+      "grp_widget": {
+        "index": 35,
+        "order": 135,
+        "text": "🌐 组件与自定义文字 / Widget & Text",
+        "type": "group",
+        "value": ""
+      },
+      "media_enabled": {
+        "index": 46,
+        "order": 146,
+        "text": "媒体集成卡片（曲名/歌手/封面）",
+        "type": "bool",
+        "value": true
+      },
+      "motion_mode": {
+        "index": 1,
+        "options": [
+          {
+            "label": "动态视频（4K 60FPS 无缝循环）",
+            "value": "dynamic"
+          },
+          {
+            "label": "静态原图（4K 无损静帧 · 极致省电）",
+            "value": "static"
+          }
+        ],
+        "order": 101,
+        "text": "画面模式（动态 / 静态）",
+        "type": "combo",
+        "value": "dynamic"
+      },
+      "mouse_parallax": {
+        "index": 6,
+        "order": 106,
+        "text": "鼠标视差 / Mouse Parallax",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_ripple_enabled": {
+        "index": 86,
+        "order": 186,
+        "text": "点击星环波纹扩散",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_trail_color": {
+        "condition": "mouse_trail_enabled.value",
+        "index": 84,
+        "order": 184,
+        "text": "鼠标尾迹颜色",
+        "type": "color",
+        "value": "0.93 0.76 0.92"
+      },
+      "mouse_trail_enabled": {
+        "index": 83,
+        "order": 183,
+        "text": "魔法星屑鼠标尾迹",
+        "type": "bool",
+        "value": true
+      },
+      "mouse_trail_size": {
+        "condition": "mouse_trail_enabled.value",
+        "editable": true,
+        "index": 85,
+        "max": 12,
+        "min": 2,
+        "order": 185,
+        "text": "鼠标尾迹大小",
+        "type": "slider",
+        "value": 5
+      },
+      "quality_mode": {
+        "index": 3,
+        "options": [
+          {
+            "label": "高清完美模式（全特效 + 景深视差）",
+            "value": "ultra"
+          },
+          {
+            "label": "流畅省电模式（轻量天气 + 低负载）",
+            "value": "balanced"
+          },
+          {
+            "label": "极致省电模式（关闭特效粒子与滤镜）",
+            "value": "eco"
+          }
+        ],
+        "order": 103,
+        "text": "性能与画质档位",
+        "type": "combo",
+        "value": "ultra"
+      },
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0.86 0.82 0.96"
+      },
+      "show_hud": {
+        "index": 90,
+        "order": 190,
+        "text": "显示右下角快捷预览控制台",
+        "type": "bool",
+        "value": false
+      },
+      "static_preset": {
+        "condition": "motion_mode.value == 'static'",
+        "index": 2,
+        "options": [
+          {
+            "label": "凝眸 · 星环斜光紫袍落樱凝眸",
+            "value": "gaze"
+          },
+          {
+            "label": "闭目 · 星环斜光闭目聆风微扬唇",
+            "value": "closed"
+          },
+          {
+            "label": "落樱 · 星环斜光轻抚领结樱瓣纷飞",
+            "value": "petals"
+          }
+        ],
+        "order": 102,
+        "text": "静态 4K 无损原图选择",
+        "type": "combo",
+        "value": "gaze"
+      },
+      "veil_opacity": {
+        "editable": true,
+        "index": 12,
+        "max": 45,
+        "min": 0,
+        "order": 112,
+        "text": "桌面护眼压暗浓度（%）",
+        "type": "slider",
+        "value": 0
+      },
+      "weather_badge": {
+        "index": 5,
+        "order": 105,
+        "text": "天气状态角标显示",
+        "type": "bool",
+        "value": true
+      },
+      "weather_mode": {
+        "index": 4,
+        "options": [
+          {
+            "label": "晴 · 落樱微光 (Sunny)",
+            "value": "sunny"
+          },
+          {
+            "label": "雨 · 细雨斜丝 (Rain)",
+            "value": "rain"
+          },
+          {
+            "label": "暴雨 · 疾雨闪电 (Rainstorm)",
+            "value": "rainstorm"
+          },
+          {
+            "label": "雪 · 柔和飘雪 (Snow)",
+            "value": "snow"
+          },
+          {
+            "label": "雾 · 云雾星尘 (Fog)",
+            "value": "fog"
+          }
+        ],
+        "order": 104,
+        "text": "五种天气选择 / Weather",
+        "type": "combo",
+        "value": "sunny"
+      },
+      "week_color": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "index": 79,
+        "order": 179,
+        "text": "星期颜色",
+        "type": "color",
+        "value": "0.96 0.96 1"
+      },
+      "week_enabled": {
+        "condition": "widget_enabled.value",
+        "index": 75,
+        "order": 175,
+        "text": "显示星期组件",
+        "type": "bool",
+        "value": true
+      },
+      "week_font": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "index": 77,
+        "options": [
+          {
+            "label": "星旅细体 (Light)",
+            "value": "light"
+          },
+          {
+            "label": "优雅衬线 (Serif)",
+            "value": "serif"
+          },
+          {
+            "label": "现代极简 (Clean)",
+            "value": "clean"
+          }
+        ],
+        "order": 177,
+        "text": "星期字体",
+        "type": "combo",
+        "value": "light"
+      },
+      "week_format": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "index": 76,
+        "options": [
+          {
+            "label": "大字距全大写 (T U E S D A Y)",
+            "value": "en_spaced"
+          },
+          {
+            "label": "中文星期 (星期二)",
+            "value": "zh"
+          },
+          {
+            "label": "中英双语 (星期二 · TUESDAY)",
+            "value": "both"
+          }
+        ],
+        "order": 176,
+        "text": "星期格式",
+        "type": "combo",
+        "value": "en_spaced"
+      },
+      "week_ox": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "editable": true,
+        "index": 80,
+        "max": 160,
+        "min": -160,
+        "order": 180,
+        "text": "星期微调 X（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "week_oy": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "editable": true,
+        "index": 81,
+        "max": 160,
+        "min": -160,
+        "order": 181,
+        "text": "星期微调 Y（px）",
+        "type": "slider",
+        "value": 0
+      },
+      "week_size": {
+        "condition": "widget_enabled.value && week_enabled.value",
+        "editable": true,
+        "index": 78,
+        "max": 64,
+        "min": 16,
+        "order": 178,
+        "text": "星期字号（px）",
+        "type": "slider",
+        "value": 32
+      },
+      "widget_backdrop": {
+        "condition": "widget_enabled.value",
+        "index": 43,
+        "options": [
+          {
+            "label": "无框极简 (Minimal)",
+            "value": "minimal"
+          },
+          {
+            "label": "轻磨砂玻璃 (Glass)",
+            "value": "glass"
+          },
+          {
+            "label": "阴影底衬 (Shadow)",
+            "value": "shadow"
+          },
+          {
+            "label": "高光渐变 (Glow)",
+            "value": "glow"
+          }
+        ],
+        "order": 143,
+        "text": "组件背景质感",
+        "type": "combo",
+        "value": "minimal"
+      },
+      "widget_enabled": {
+        "index": 36,
+        "order": 136,
+        "text": "显示总信息组件",
+        "type": "bool",
+        "value": true
+      },
+      "widget_opacity": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 41,
+        "max": 100,
+        "min": 20,
+        "order": 141,
+        "text": "总组件不透明度（%）",
+        "type": "slider",
+        "value": 96
+      },
+      "widget_parallax": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 42,
+        "max": 200,
+        "min": 0,
+        "order": 142,
+        "text": "组件鼠标视差强度（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "widget_scale": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 40,
+        "max": 160,
+        "min": 50,
+        "order": 140,
+        "text": "总组件缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "widget_x": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 37,
+        "max": 100,
+        "min": 0,
+        "order": 137,
+        "text": "总组件位置 X（%）",
+        "type": "slider",
+        "value": 34
+      },
+      "widget_y": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 38,
+        "max": 100,
+        "min": 0,
+        "order": 138,
+        "text": "总组件位置 Y（%）",
+        "type": "slider",
+        "value": 54
+      },
+      "widget_z": {
+        "condition": "widget_enabled.value",
+        "editable": true,
+        "index": 39,
+        "max": 100,
+        "min": -100,
+        "order": 139,
+        "text": "总组件景深 Z 轴",
+        "type": "slider",
+        "value": 0
+      },
+      "zoom_scale": {
+        "editable": true,
+        "index": 9,
+        "max": 135,
+        "min": 100,
+        "order": 109,
+        "text": "画面缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "audio_bar_contrast": {
+        "condition": "audio_bar_enabled.value",
+        "index": 35,
+        "order": 135,
+        "text": "暗底清晰描边（亮色光束防发虚）",
+        "type": "bool",
+        "value": true
+      },
+      "audio_bar_thickness": {
+        "condition": "audio_bar_enabled.value",
+        "editable": true,
+        "fraction": true,
+        "index": 36,
+        "max": 2.5,
+        "min": 0.5,
+        "order": 136,
+        "precision": 2,
+        "step": 0.05,
+        "text": "音频条线宽粗细倍率",
+        "type": "slider",
+        "value": 1.25
+      }
+    },
+    "supportsaudioprocessing": true,
+    "supportsmedia": true
+  },
+  "preview": "preview.jpg",
+  "ratingsex": "none",
+  "ratingviolence": "none",
+  "tags": [
+    "Anime"
+  ],
+  "title": "【五种天气 景深视差 高度自定义】伊蕾娜 无言之屏 (4K 60FPS | 12款高清音频条)",
+  "type": "web",
+  "version": 1,
+  "visibility": "public"
+}

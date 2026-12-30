@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）</title>
+  <meta name="description" content="暗黑童话诗集 P1 横卷篇交互式十幕全景预览画廊 —— 巨鲸与雪夜，暗黑哥特玻璃美学。">
+  <meta property="og:title" content="暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）">
+  <meta property="og:description" content="十幕暗黑童话全景横卷交互预览，含电影感 Ken Burns 轮映、横卷长廊与星雪氛围。">
+  <meta property="og:image" content="./preview.jpg">
+  <meta name="theme-color" content="#05070c">
+  <link rel="preload" as="image" href="./assets/scene_01.webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app" class="app mode-cinema" data-ui="visible" data-caption="visible" data-particles="on">
+
+    <!-- Background Cinema Stage (Crossfade + Ken Burns) -->
+    <main class="stage" aria-label="暗黑童话诗集十幕预览舞台">
+      <div class="cinema-viewport" id="cinemaViewport">
+        <div class="slide is-active" data-index="0" aria-hidden="false">
+          <img src="./assets/scene_01.webp" alt="第 1 幕：威尼斯夜航 · 贡多拉船头坐姿" decoding="async" fetchpriority="high">
+        </div>
+        <div class="slide" data-index="1" aria-hidden="true">
+          <img src="./assets/scene_02.webp" alt="第 2 幕：雪夜月台 · 蒸汽列车翻书" loading="eager" decoding="async">
+        </div>
+        <div class="slide" data-index="2" aria-hidden="true">
+          <img data-src="./assets/scene_03.webp" alt="第 3 幕：星河圣殿 · 镜面柱廊驻足" decoding="async">
+        </div>
+        <div class="slide" data-index="3" aria-hidden="true">
+          <img data-src="./assets/scene_04.webp" alt="第 4 幕：极光摩天轮 · 废墟冰原回眸" decoding="async">
+        </div>
+        <div class="slide" data-index="4" aria-hidden="true">
+          <img data-src="./assets/scene_05.webp" alt="第 5 幕：黑羽极光水域 · 荆棘冠冕涉水" decoding="async">
+        </div>
+        <div class="slide" data-index="5" aria-hidden="true">
+          <img data-src="./assets/scene_06.webp" alt="第 6 幕：雨夜咖啡馆 · 街角风衣独行" decoding="async">
+        </div>
+        <div class="slide" data-index="6" aria-hidden="true">
+          <img data-src="./assets/scene_07.webp" alt="第 7 幕：巨月断桥 · 绳索吊桥踏步" decoding="async">
+        </div>
+        <div class="slide" data-index="7" aria-hidden="true">
+          <img data-src="./assets/scene_08.webp" alt="第 8 幕：巨鲸骸骨港 · 提灯佩剑" decoding="async">
+        </div>
+        <div class="slide" data-index="8" aria-hidden="true">
+          <img data-src="./assets/scene_09.webp" alt="第 9 幕：雷暴海船 · 执绳望远镜" decoding="async">
+        </div>
+        <div class="slide" data-index="9" aria-hidden="true">
+          <img data-src="./assets/scene_10.webp" alt="第 10 幕：日食金麦田 · 提花篮渡鸦" decoding="async">
+        </div>
+      </div>
+
+      <!-- Panoramic Horizontal Reel Mode -->
+      <div class="reel-viewport" id="reelViewport" aria-label="横卷全景长廊" tabindex="0">
+        <div class="reel-track" id="reelTrack"></div>
+      </div>
+
+      <!-- Atmospheric Gradients, Vignette & Ambient Canvas -->
+      <div class="atmosphere-vignette" aria-hidden="true"></div>
+      <div class="atmosphere-grain" aria-hidden="true"></div>
+      <canvas id="particleCanvas" class="particle-canvas" aria-hidden="true"></canvas>
+    </main>
+
+    <!-- Floating Top Chrome -->
+    <header class="top-bar ui-chrome">
+      <div class="top-left">
+        <a class="glass-pill back-link" href="../" title="返回预览总站">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>预览总站</span>
+        </a>
+        <div class="glass-pill title-badge" aria-label="合集标题">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span class="badge-title">暗黑童话诗集</span>
+          <span class="badge-sep" aria-hidden="true">·</span>
+          <span class="badge-sub">P1 横卷篇</span>
+        </div>
+      </div>
+
+      <nav class="top-right" aria-label="视图与氛围控制">
+        <div class="glass-segmented" role="group" aria-label="放映模式">
+          <button type="button" class="seg-btn is-active" id="btnModeCinema" data-mode="cinema" title="剧幕轮映（M 切换）">轮映</button>
+          <button type="button" class="seg-btn" id="btnModeReel" data-mode="reel" title="横卷长廊（M 切换）">横卷</button>
+        </div>
+
+        <button type="button" class="glass-pill icon-pill is-active" id="btnParticles" aria-pressed="true" title="开关星雪粒子（P）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07L19.07 4.93" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" opacity="0.7"/>
+          </svg>
+          <span class="pill-label">星雪</span>
+        </button>
+
+        <button type="button" class="glass-pill icon-pill" id="btnInfo" aria-expanded="false" aria-controls="infoDrawer" title="典藏说明与快捷键（I）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M12 10.5v5.5M12 7.5h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span class="pill-label">典藏</span>
+        </button>
+
+        <button type="button" class="glass-pill icon-pill" id="btnHideUI" title="净屏纯享（H）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span class="pill-label">净屏</span>
+        </button>
+
+        <button type="button" class="glass-pill icon-pill" id="btnFullscreen" title="全屏观赏（F）">
+          <svg class="icon icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <svg class="icon icon-fs-exit" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Poetic Scene Caption Overlay -->
+    <section class="caption-overlay ui-chrome" id="captionOverlay" aria-live="polite" aria-atomic="true">
+      <div class="caption-inner">
+        <div class="caption-meta">
+          <span class="act-numeral" id="actNumeral">ACT I</span>
+          <span class="act-divider" aria-hidden="true"></span>
+          <span class="act-subtitle" id="actSubtitle">贡多拉船头坐姿</span>
+          <button type="button" class="caption-toggle-btn" id="btnToggleCaption" title="隐藏或显示幕词">收起</button>
+        </div>
+        <h1 class="act-title" id="actTitle">威尼斯夜航</h1>
+        <p class="act-desc" id="actDesc">运河灯火映碎深蓝夜潮，独坐船头的少女随桨声漂入旧梦。</p>
+      </div>
+    </section>
+
+    <!-- Floating Restore Pill when Caption is collapsed -->
+    <button type="button" class="glass-pill caption-restore ui-chrome" id="btnRestoreCaption" title="显示幕词">
+      <span id="restoreLabel">ACT I · 威尼斯夜航</span>
+    </button>
+
+    <!-- Restore Pill when entire UI is hidden -->
+    <button type="button" class="glass-pill ui-restore-hint" id="btnRestoreUI" title="恢复界面（H）">
+      恢复界面 · H
+    </button>
+
+    <!-- Bottom Frosted-Glass Filmstrip Dock -->
+    <footer class="bottom-dock ui-chrome" aria-label="幕次胶片条与播放控制">
+      <div class="dock-glass">
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="dock-controls">
+          <div class="transport-group">
+            <button type="button" class="ctrl-btn" id="btnPrev" aria-label="上一幕" title="上一幕（←）">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" class="ctrl-btn ctrl-play" id="btnPlayPause" aria-label="暂停自动轮映" aria-pressed="true" title="播放 / 暂停（Space）">
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="7" y="5.5" width="3.5" height="13" rx="1" fill="currentColor"/>
+                <rect x="13.5" y="5.5" width="3.5" height="13" rx="1" fill="currentColor"/>
+              </svg>
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.8v12.4a.6.6 0 0 0 .92.5l9.6-6.2a.6.6 0 0 0 0-1l-9.6-6.2A.6.6 0 0 0 8 5.8z" fill="currentColor"/>
+              </svg>
+            </button>
+            <button type="button" class="ctrl-btn" id="btnNext" aria-label="下一幕" title="下一幕（→）">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <span class="act-counter" id="actCounter">01 / 10</span>
+          </div>
+
+          <div class="speed-group" role="group" aria-label="轮映间隔">
+            <button type="button" class="speed-btn" data-interval="4000" title="每幕 4 秒">4s</button>
+            <button type="button" class="speed-btn is-active" data-interval="6000" title="每幕 6 秒">6s</button>
+            <button type="button" class="speed-btn" data-interval="10000" title="每幕 10 秒">10s</button>
+          </div>
+        </div>
+
+        <div class="filmstrip" id="filmstrip" role="tablist" aria-label="选择幕次"></div>
+      </div>
+    </footer>
+
+    <!-- Collapsible Archive & Shortcut Info Drawer -->
+    <aside class="info-drawer" id="infoDrawer" role="dialog" aria-modal="false" aria-labelledby="infoTitle" hidden>
+      <div class="drawer-backdrop" id="drawerBackdrop"></div>
+      <div class="drawer-panel">
+        <div class="drawer-header">
+          <div>
+            <p class="drawer-kicker">DARK FAIRY TALE · P1</p>
+            <h2 id="infoTitle" class="drawer-title">暗黑童话诗集 · 巨鲸与雪夜</h2>
+          </div>
+          <button type="button" class="ctrl-btn" id="btnCloseInfo" aria-label="关闭典藏说明" title="关闭（Esc）">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="drawer-section">
+            <h3>关于公开预览版</h3>
+            <p>本页为轻量级交互预览画廊，全部 10 幕场景均由 4K 原图等比压制为 <code>1920×1080</code> 有损 WebP 预览图与 <code>320×180</code> 胶片缩略图，兼顾暗部层次与极速首屏加载，无任何外部 CDN 依赖。</p>
+          </div>
+
+          <div class="drawer-section archive-note">
+            <h3>私人归档说明</h3>
+            <p>完整的 10 张 <strong>4K 真无损 VP8L 原图</strong>（<code>3840×2160</code>，合计 <code>123.25 MB</code> ZIP）以及 <strong>4K bt709 修复成片 MP4</strong>（<code>113.64 MB</code> / <code>24fps</code> / <code>57.152s</code>）均仅存放于私人仓库 Release 归档（<code>dark-fairy-tale-p1-v1.0</code>），未置于本公开预览站中。</p>
+          </div>
+
+          <div class="drawer-section">
+            <h3>键盘快捷键</h3>
+            <dl class="shortcut-grid">
+              <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>切换上一幕 / 下一幕</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>播放 / 暂停自动轮映或横卷</dd></div>
+              <div><dt><kbd>M</kbd></dt><dd>切换「轮映 / 横卷长廊」模式</dd></div>
+              <div><dt><kbd>P</kbd></dt><dd>开关星雪微粒氛围</dd></div>
+              <div><dt><kbd>H</kbd></dt><dd>隐藏 / 恢复全部界面 chrome</dd></div>
+              <div><dt><kbd>F</kbd></dt><dd>进入 / 退出全屏观赏</dd></div>
+              <div><dt><kbd>I</kbd></dt><dd>打开 / 关闭典藏说明</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>关闭说明或恢复界面</dd></div>
+            </dl>
+          </div>
+
+          <div class="drawer-section credit-note">
+            <h3>署名与致谢</h3>
+            <p>成片配乐：<em>“Obsession”</em> by PeriTune (CC BY 4.0)。</p>
+            <p>预览仅供个人审美与展示交流，如需原画商用请联系原作者授权。</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

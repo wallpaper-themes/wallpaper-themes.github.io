@@ -1,0 +1,440 @@
+{
+  "contentrating": "Everyone",
+  "description": "《灰烬礼拜堂｜天使在无人的教堂歌唱》哀婉的巴洛克×哥特圣歌 2K QHD (2560×1440) 60FPS 无缝循环动态壁纸。\n\n【核心特色】\n· 洁净 2K QHD (2560×1440) 60FPS 无缝循环背景（单次 CAS 锐化重建，完整去除原视频底部内嵌日文字幕与白线）\n· 完整收录 7 首巴洛克×哥特圣歌（合计约 30 分钟，160k Opus 温暖防削波音质），支持全曲连播、单曲循环与静音关闭\n· 外部媒体四档优先级联动（v1.4.0）：支持酷狗/酷我/网易云/QQ音乐/Bilibili 直播与视频等系统媒体，自由切换「外部优先 / 圣歌优先 / 仅内置圣歌 / 仅外部媒体」\n· 原版圣咏丝线 + 10 款可切换巴洛克×哥特实时音频频谱（含独立开关）\n· 音频条上方曲目文字层（独立开关，同步内置圣歌双语或外部媒体标题/歌手）\n· 完整收录视频简介与《光轮拾遗》第一章/第二章（10 句诗行），支持极简诗行/章节书页/纯卷首语防杂乱排布、右上/左上位置切换、外部媒体联动卡片与可折叠圣堂典藏胶囊\n· 4 帧真实振翅神圣逆光白鸽与失重金色微尘（动态左下→右上飞掠 / 3 只黄金构图静态栖鸽 / 动静结合 / 关闭）\n· 检测到外部音乐/视频播放时自动让位静音 · 三档性能模式（60FPS / 30FPS / 极致省电静态）",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "sec_music": {
+        "index": 0,
+        "order": 100,
+        "text": "<hr><font color=#f3d6a4><big><b>♫ 圣堂圣歌播放 · Chapel Hymn Playlist</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "music_mode": {
+        "index": 1,
+        "order": 101,
+        "text": "播放模式 / Music Mode",
+        "type": "combo",
+        "value": "playlist_all",
+        "options": [
+          { "label": "全部连播（01→07 顺序循环）", "value": "playlist_all" },
+          { "label": "单曲 I · 锈迹斑斑的门 (4:50)", "value": "single_1" },
+          { "label": "单曲 II · 蒙尘的圣歌集 (3:31)", "value": "single_2" },
+          { "label": "单曲 III · 地下圣堂的星图 (4:07)", "value": "single_3" },
+          { "label": "单曲 IV · 为汝之名而留的石碑，依旧空白 (4:01)", "value": "single_4" },
+          { "label": "单曲 V · 汝之歌未归于尘土，仍徘徊于风中 (4:52)", "value": "single_5" },
+          { "label": "单曲 VI · 即使祈祷化为灰烬 (4:39)", "value": "single_6" },
+          { "label": "单曲 VII · 无人的弥撒 (4:09)", "value": "single_7" },
+          { "label": "关闭音乐（静音）", "value": "off" }
+        ]
+      },
+      "music_volume": {
+        "condition": "music_mode.value != 'off'",
+        "editable": true,
+        "index": 2,
+        "max": 100,
+        "min": 0,
+        "order": 102,
+        "text": "圣歌音量（%）",
+        "type": "slider",
+        "value": 45
+      },
+      "music_auto_duck": {
+        "condition": "music_mode.value != 'off'",
+        "index": 3,
+        "order": 103,
+        "text": "外部播放音乐/视频时自动让位静音",
+        "type": "bool",
+        "value": true
+      },
+      "media_source_mode": {
+        "index": 4,
+        "order": 104,
+        "text": "媒体与曲目来源优先级 / Media Source",
+        "type": "combo",
+        "value": "external_first",
+        "options": [
+          { "label": "外部媒体优先（酷狗/酷我/B站等，无外放回退圣歌 · 推荐）", "value": "external_first" },
+          { "label": "壁纸圣歌优先（内置圣歌静音/暂停时读取外部媒体）", "value": "builtin_first" },
+          { "label": "仅读取壁纸内置圣歌（屏蔽外部媒体）", "value": "builtin_only" },
+          { "label": "仅读取外部媒体（只读酷狗/酷我/B站等系统音视频）", "value": "external_only" }
+        ]
+      },
+      "sec_viz": {
+        "index": 5,
+        "order": 110,
+        "text": "<hr><font color=#f7e6c4><big><b>〰 圣咏音频频谱 · Audio Visualizer</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "viz_enabled": {
+        "index": 6,
+        "order": 111,
+        "text": "显示音频频谱条 / Visualizer",
+        "type": "bool",
+        "value": true
+      },
+      "viz_style": {
+        "condition": "viz_enabled.value",
+        "index": 7,
+        "order": 112,
+        "text": "音频条风格（10 款巴洛克×哥特）",
+        "type": "combo",
+        "value": "chapel_silk_wave",
+        "options": [
+          { "label": "圣堂圣咏丝线（原版复刻）", "value": "chapel_silk_wave" },
+          { "label": "双声部圣歌丝带", "value": "twin_choir_ribbons" },
+          { "label": "巴洛克管风琴音柱", "value": "cathedral_organ_pipes" },
+          { "label": "破碎光环放射谱", "value": "broken_halo_ring" },
+          { "label": "哥特尖拱穹顶弧谱", "value": "gothic_arch_arc" },
+          { "label": "灰烬镜面双向波", "value": "ash_mirror_spectrum" },
+          { "label": "玫瑰花窗对称频谱", "value": "rose_window_mandala" },
+          { "label": "晚祷星尘点阵波", "value": "vesper_minimal_dots" },
+          { "label": "巴洛克流光纱幕", "value": "baroque_wave_veil" },
+          { "label": "圣堂双柱竖列谱", "value": "dual_side_columns" }
+        ]
+      },
+      "viz_color": {
+        "condition": "viz_enabled.value",
+        "index": 8,
+        "order": 113,
+        "text": "音频条颜色",
+        "type": "color",
+        "value": "0.98 0.96 0.92"
+      },
+      "viz_opacity": {
+        "condition": "viz_enabled.value",
+        "editable": true,
+        "index": 9,
+        "max": 100,
+        "min": 15,
+        "order": 114,
+        "text": "音频条不透明度（%）",
+        "type": "slider",
+        "value": 88
+      },
+      "viz_scale": {
+        "condition": "viz_enabled.value",
+        "editable": true,
+        "index": 10,
+        "max": 150,
+        "min": 60,
+        "order": 115,
+        "text": "音频条缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "viz_y": {
+        "condition": "viz_enabled.value",
+        "editable": true,
+        "index": 11,
+        "max": 97,
+        "min": 70,
+        "order": 116,
+        "text": "音频条垂直位置 Y（%）",
+        "type": "slider",
+        "value": 93
+      },
+      "viz_sensitivity": {
+        "condition": "viz_enabled.value",
+        "editable": true,
+        "fraction": true,
+        "index": 12,
+        "max": 2.5,
+        "min": 0.4,
+        "order": 117,
+        "precision": 2,
+        "step": 0.05,
+        "text": "音频响应灵敏度",
+        "type": "slider",
+        "value": 1.25
+      },
+      "sec_title": {
+        "index": 13,
+        "order": 120,
+        "text": "<hr><font color=#f3e4c8><big><b>✎ 音频条上方曲目文字 · Track Title</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "track_title_enabled": {
+        "index": 14,
+        "order": 121,
+        "text": "显示音频条上方曲目文字 / Track Title",
+        "type": "bool",
+        "value": true
+      },
+      "track_title_lang": {
+        "condition": "track_title_enabled.value",
+        "index": 15,
+        "order": 122,
+        "text": "文字语言与格式",
+        "type": "combo",
+        "value": "bilingual",
+        "options": [
+          { "label": "中日双语（推荐 · 同步当前曲目）", "value": "bilingual" },
+          { "label": "原版日文（复刻原视频气韵）", "value": "jp_original" },
+          { "label": "纯中文曲名", "value": "zh_only" },
+          { "label": "自定义文字", "value": "custom" }
+        ]
+      },
+      "track_title_custom": {
+        "condition": "track_title_enabled.value && track_title_lang.value == 'custom'",
+        "index": 16,
+        "order": 123,
+        "text": "自定义文字内容",
+        "type": "textinput",
+        "value": "灰烬礼拜堂 · 无人的弥撒"
+      },
+      "track_title_size": {
+        "condition": "track_title_enabled.value",
+        "editable": true,
+        "index": 17,
+        "max": 140,
+        "min": 70,
+        "order": 124,
+        "text": "曲目文字缩放（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "track_title_opacity": {
+        "condition": "track_title_enabled.value",
+        "editable": true,
+        "index": 18,
+        "max": 100,
+        "min": 20,
+        "order": 125,
+        "text": "曲目文字不透明度（%）",
+        "type": "slider",
+        "value": 94
+      },
+      "sec_lore": {
+        "index": 19,
+        "order": 130,
+        "text": "<hr><font color=#f3d6a4><big><b>❦ 光轮拾遗与视频简介 · Lore & Chapters</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "lore_enabled": {
+        "index": 20,
+        "order": 131,
+        "text": "显示截图文案（卷首语与光轮拾遗）",
+        "type": "bool",
+        "value": true
+      },
+      "lore_display_mode": {
+        "condition": "lore_enabled.value",
+        "index": 21,
+        "order": 132,
+        "text": "文案排布方式（防杂乱）",
+        "type": "combo",
+        "value": "poetic_single",
+        "options": [
+          { "label": "极简诗行（推荐 · 仅显 1 句自动淡换）", "value": "poetic_single" },
+          { "label": "章节书页（展开当前章 5 句诗行）", "value": "chapter_scroll" },
+          { "label": "纯卷首语（仅保留 2 行视频简介）", "value": "compact_epigraph" }
+        ]
+      },
+      "show_epigraph": {
+        "condition": "lore_enabled.value",
+        "index": 22,
+        "order": 133,
+        "text": "显示卷首语（光，向右移了……）",
+        "type": "bool",
+        "value": true
+      },
+      "show_chapter_verses": {
+        "condition": "lore_enabled.value && lore_display_mode.value != 'compact_epigraph'",
+        "index": 23,
+        "order": 134,
+        "text": "显示《光轮拾遗》章节诗句",
+        "type": "bool",
+        "value": true
+      },
+      "chapter_select": {
+        "condition": "lore_enabled.value && show_chapter_verses.value && lore_display_mode.value != 'compact_epigraph'",
+        "index": 24,
+        "order": 135,
+        "text": "章节选择（切换《光轮拾遗》诗行与光影氛围）",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          { "label": "随曲目自动切换（I–IV 第一章 / V–VII 第二章）", "value": "auto" },
+          { "label": "仅看第一章（破晓晨金氛围）", "value": "chapter1" },
+          { "label": "仅看第二章（暮色圣域氛围）", "value": "chapter2" },
+          { "label": "双章自动轮播", "value": "cycle" }
+        ]
+      },
+      "chapter_atmosphere": {
+        "index": 25,
+        "order": 136,
+        "text": "章节光影氛围联动（第一章晨金 / 第二章暮蓝）",
+        "type": "bool",
+        "value": true
+      },
+      "lore_show_external_media": {
+        "condition": "lore_enabled.value && media_source_mode.value != 'builtin_only'",
+        "index": 26,
+        "order": 137,
+        "text": "右上角文案区联动显示外部歌曲/B站标题",
+        "type": "bool",
+        "value": true
+      },
+      "lore_position": {
+        "condition": "lore_enabled.value",
+        "index": 27,
+        "order": 138,
+        "text": "文案显示位置",
+        "type": "combo",
+        "value": "right",
+        "options": [
+          { "label": "右上角暗柱区（默认推荐）", "value": "right" },
+          { "label": "左上角圣光区（调参时不被右侧面板遮挡）", "value": "left" }
+        ]
+      },
+      "lore_backdrop": {
+        "condition": "lore_enabled.value",
+        "index": 28,
+        "order": 139,
+        "text": "文案底衬质感",
+        "type": "combo",
+        "value": "none",
+        "options": [
+          { "label": "无框悬字（极简通透）", "value": "none" },
+          { "label": "暗影柔衬（提升阅读度）", "value": "soft_veil" },
+          { "label": "液态玻璃卡片（Liquid Glass）", "value": "liquid_glass" }
+        ]
+      },
+      "lore_opacity": {
+        "condition": "lore_enabled.value",
+        "editable": true,
+        "index": 29,
+        "max": 100,
+        "min": 30,
+        "order": 140,
+        "text": "文案不透明度（%）",
+        "type": "slider",
+        "value": 88
+      },
+      "show_player_dock": {
+        "index": 30,
+        "order": 141,
+        "text": "显示右下角可折叠圣堂典藏胶囊",
+        "type": "bool",
+        "value": true
+      },
+      "clock_enabled": {
+        "index": 31,
+        "order": 142,
+        "text": "显示左上角极简时钟（默认关）",
+        "type": "bool",
+        "value": false
+      },
+      "sec_doves": {
+        "index": 32,
+        "order": 150,
+        "text": "<hr><font color=#fff4da><big><b>🕊 圣光白鸽与飘羽 · Luminous Doves</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "dove_mode": {
+        "index": 33,
+        "order": 151,
+        "text": "白鸽模式 / Dove Mode",
+        "type": "combo",
+        "value": "dynamic",
+        "options": [
+          { "label": "动态飞鸽（左下 → 右上持续飞掠）", "value": "dynamic" },
+          { "label": "静态栖鸽（礼拜堂适配构图）", "value": "static" },
+          { "label": "动静结合（栖鸽 + 远景飞鸽）", "value": "both" },
+          { "label": "关闭白鸽特效", "value": "off" }
+        ]
+      },
+      "dove_density": {
+        "condition": "dove_mode.value == 'dynamic' || dove_mode.value == 'both'",
+        "editable": true,
+        "index": 34,
+        "max": 10,
+        "min": 1,
+        "order": 152,
+        "text": "动态飞鸽数量",
+        "type": "slider",
+        "value": 5
+      },
+      "dove_speed": {
+        "condition": "dove_mode.value == 'dynamic' || dove_mode.value == 'both'",
+        "editable": true,
+        "index": 35,
+        "max": 180,
+        "min": 40,
+        "order": 153,
+        "text": "飞鸽飞行速度（%）",
+        "type": "slider",
+        "value": 100
+      },
+      "dove_glow": {
+        "condition": "dove_mode.value != 'off'",
+        "editable": true,
+        "index": 36,
+        "max": 120,
+        "min": 20,
+        "order": 154,
+        "text": "白鸽圣光辉度（%）",
+        "type": "slider",
+        "value": 80
+      },
+      "feathers_enabled": {
+        "condition": "dove_mode.value != 'off'",
+        "index": 37,
+        "order": 155,
+        "text": "飘落发光白羽与圣光微尘",
+        "type": "bool",
+        "value": true
+      },
+      "sec_perf": {
+        "index": 38,
+        "order": 160,
+        "text": "<hr><font color=#d8cfc0><big><b>✦ 画面与性能 · Visual & Performance</b></big></font>",
+        "type": "text",
+        "value": ""
+      },
+      "quality_mode": {
+        "index": 39,
+        "order": 161,
+        "text": "性能与画质档位 / Quality",
+        "type": "combo",
+        "value": "ultra",
+        "options": [
+          { "label": "高清流畅（60FPS 动态视频与频谱）", "value": "ultra" },
+          { "label": "省电平衡（30FPS 动态）", "value": "balanced" },
+          { "label": "极致省电（纯净静态帧）", "value": "eco" }
+        ]
+      },
+      "veil_opacity": {
+        "editable": true,
+        "index": 40,
+        "max": 50,
+        "min": 0,
+        "order": 162,
+        "text": "护眼压暗浓度（%）",
+        "type": "slider",
+        "value": 0
+      },
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0.18 0.16 0.14"
+      }
+    },
+    "supportsaudioprocessing": true
+  },
+  "preview": "preview.jpg",
+  "ratingsex": "none",
+  "ratingviolence": "none",
+  "tags": [ "Anime" ],
+  "title": "灰烬礼拜堂｜天使在无人的教堂歌唱",
+  "type": "web",
+  "version": 10,
+  "visibility": "public"
+}

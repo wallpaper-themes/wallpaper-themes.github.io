@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Variation · 液态玻璃三主题 — 守岸人 / 春日野穹 / 白艺术Miku</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="shorekeeper_morning" data-widget-style="compact_pill" data-quality="ultra" data-source="static" data-phase="morning">
+  <main id="stage" class="stage" aria-label="三主题液态玻璃时间流转动态壁纸舞台">
+    <!-- 统一 16:9 锁定舞台：确保任意分辨率下画面构图与特效坐标精准一致 -->
+    <div id="scene-rig" class="scene-rig">
+      <!-- 主题 1：守岸人 · 晨光自拍 (2560x1440 30fps VP9 WebM + 静态 Poster) -->
+      <div class="theme-layer active" data-theme-layer="shorekeeper_morning">
+        <img
+          id="poster-shorekeeper"
+          class="media-fill theme-poster"
+          src="assets/shorekeeper_morning.webp"
+          alt="守岸人 晨光自拍"
+          decoding="async"
+        />
+        <video
+          id="vid-shorekeeper"
+          class="media-fill theme-video"
+          poster="assets/shorekeeper_morning.webp"
+          loop
+          muted
+          playsinline
+          preload="metadata"
+        >
+        </video>
+      </div>
+
+      <!-- 主题 2：春日野穹 · 午间休憩 (2560x1440 60fps VP9 WebM + 静态 Poster) -->
+      <div class="theme-layer" data-theme-layer="sora_noon">
+        <img
+          id="poster-sora"
+          class="media-fill theme-poster"
+          src="assets/sora_noon.webp"
+          alt="春日野穹 午间休憩"
+          decoding="async"
+        />
+        <video
+          id="vid-sora"
+          class="media-fill theme-video"
+          poster="assets/sora_noon.webp"
+          loop
+          muted
+          playsinline
+          preload="none"
+        >
+        </video>
+      </div>
+
+      <!-- 主题 3：白艺术 · Miku (3840x2160 原生 4K 静帧 + 轻量微动云雾呼吸，零视频解码开销) -->
+      <div class="theme-layer" data-theme-layer="miku_whiteart">
+        <img
+          id="img-miku"
+          class="media-fill theme-poster miku-breathe"
+          src="assets/miku_whiteart_4k.webp"
+          alt="白艺术 Miku"
+          decoding="async"
+        />
+      </div>
+
+      <!-- 纯 GPU 合成的 24h 昼夜氛围渐变层（零 filter / 零 mix-blend-mode） -->
+      <div id="time-tint-layer" class="rig-overlay time-tint-layer" aria-hidden="true"></div>
+
+      <!-- 预烘焙离屏精灵粒子层（晨光微尘 / 午后浮粉 / 白花花瓣 + 鼠标尾迹与涟漪） -->
+      <canvas id="fx-canvas" class="rig-overlay fx-canvas" aria-hidden="true"></canvas>
+    </div>
+
+    <!-- 10+ 款高清暗底描边音频频谱画布 -->
+    <canvas id="viz-canvas" class="viz-canvas" aria-hidden="true"></canvas>
+
+    <!-- 柔和暗角与护眼压暗层 -->
+    <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
+    <div id="veil-layer" class="veil-layer" aria-hidden="true"></div>
+
+    <!-- 左上角极简液态玻璃状态角标 -->
+    <div id="status-badges" class="status-badges" aria-hidden="true">
+      <div id="theme-badge" class="badge-pill liquid-glass-mini">
+        <span id="theme-badge-dot" class="badge-dot"></span>
+        <span id="theme-badge-text" class="badge-text">守岸人 · 晨光自拍</span>
+        <span id="mode-badge-tag" class="badge-tag">24H AUTO</span>
+      </div>
+      <div id="phase-badge" class="badge-pill liquid-glass-mini">
+        <span id="phase-badge-text" class="badge-phase">MORNING</span>
+      </div>
+      <div id="fps-badge" class="badge-pill liquid-glass-mini hidden">
+        <span id="fps-value" class="badge-mono">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- 右上角返回预览总站胶囊 -->
+    <a id="hub-back-pill" class="hub-back-pill liquid-glass-mini" href="../" title="返回壁纸预览总站">← 预览总站</a>
+
+    <!-- 自适应排版液态玻璃时间与月历组件 -->
+    <section id="widget-stage" class="widget-stage" aria-label="液态玻璃时间与桌面信息组件">
+      <!-- 右侧竖向液态玻璃时间滑轨（12h 半日轨 / 24h 一日轨） -->
+      <div id="time-rail" class="time-rail" aria-hidden="true">
+        <div class="time-rail-track">
+          <div id="time-rail-fill" class="time-rail-fill"></div>
+          <div id="time-rail-dot" class="time-rail-dot"></div>
+        </div>
+        <div id="time-rail-ticks" class="time-rail-ticks"></div>
+      </div>
+
+      <div id="widget-root" class="widget-root">
+        <!-- 紧凑胶囊模式专用视图 (放大版 + 12h/24h 竖向时间滑移，节能模式同样平滑移动) -->
+        <div id="compact-pill-view" class="compact-pill-view liquid-glass">
+          <div class="cp-col cp-left">
+            <span class="cp-eyebrow">TIME</span>
+            <span id="cp-year" class="cp-sub">2026</span>
+            <span id="cp-cycle-tag" class="cp-cycle-tag">24H</span>
+          </div>
+          <div class="cp-divider"></div>
+          <div class="cp-time">
+            <span id="cp-hh">09</span><span class="cp-colon">:</span><span id="cp-mm">55</span><span id="cp-sec" class="cp-sec">00</span>
+          </div>
+          <div class="cp-divider"></div>
+          <div class="cp-col cp-right">
+            <span id="cp-week" class="cp-eyebrow">WED</span>
+            <span id="cp-date" class="cp-sub">12.30</span>
+          </div>
+        </div>
+
+        <!-- 主视图：液态玻璃卡片 (liquid_glass_card) / 极简文字 (editorial_minimal) -->
+        <div id="full-widget-view" class="full-widget-view">
+          <div id="widget-greeting" class="widget-greeting">
+            <span class="greeting-dot" aria-hidden="true"></span>
+            <span id="greeting-text" class="greeting-text">晨光微熹 · 守岸人</span>
+            <span id="greeting-en" class="greeting-en">SHOREKEEPER DAWN</span>
+          </div>
+
+          <div id="widget-clock" class="widget-clock" data-layout="inline">
+            <div class="clock-main">
+              <span id="clock-hh" class="clock-hh">08</span><span id="clock-colon" class="clock-colon">:</span><span id="clock-mm" class="clock-mm">30</span>
+            </div>
+            <div class="clock-side">
+              <span id="clock-sec" class="clock-sec">00s</span>
+              <span id="clock-ampm" class="clock-ampm hidden">AM</span>
+            </div>
+          </div>
+
+          <!-- 组件内嵌迷你频谱条 -->
+          <div id="widget-audio-wrap" class="widget-audio-wrap">
+            <canvas id="mini-audio-canvas" class="mini-audio-canvas" width="224" height="22" aria-hidden="true"></canvas>
+          </div>
+
+          <div id="widget-date-row" class="widget-date-row">
+            <span id="date-text" class="date-text">2026年12月30日</span>
+            <span class="date-sep">·</span>
+            <span id="week-text" class="week-text">W E D</span>
+          </div>
+
+          <!-- 可开关液态玻璃月历网格 (仿 Liquid Glass 视频 00:11 / 00:31) -->
+          <div id="widget-calendar" class="widget-calendar">
+            <div class="cal-header">
+              <span id="cal-title" class="cal-title">2026年12月</span>
+              <span id="cal-phase-mini" class="cal-phase-mini">晨光</span>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="cal-grid" class="cal-grid" role="grid" aria-label="当月日历"></div>
+          </div>
+
+          <div class="widget-divider" aria-hidden="true"></div>
+
+          <div id="widget-custom-text" class="widget-custom-text">
+            <p id="custom-text-1" class="custom-text-1">晨光微熹 · 守岸人</p>
+            <p id="custom-text-2" class="custom-text-2">愿第一缕海岸晨光，温柔落进你的梦里。</p>
+          </div>
+
+          <!-- 媒体正在播放卡片 (接入 Wallpaper Engine Media Listeners) -->
+          <div id="widget-media" class="widget-media liquid-glass-mini hidden">
+            <img id="media-cover" class="media-cover hidden" alt="" />
+            <div class="media-meta">
+              <span class="media-status">
+                <span class="media-dot" aria-hidden="true"></span>
+                <span id="media-state-label">NOW PLAYING</span>
+              </span>
+              <p id="media-title" class="media-title">—</p>
+              <p id="media-artist" class="media-artist"></p>
+              <div class="media-progress-track">
+                <div id="media-progress-fill" class="media-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部液态玻璃切换胶囊 & 可展开 24h 时间流转抽屉 -->
+    <aside id="liquid-dock" class="liquid-dock" aria-label="主题切换与 24 小时时间流转">
+      <div id="dock-drawer" class="dock-drawer liquid-glass collapsed">
+        <div class="drawer-header">
+          <div class="drawer-title-group">
+            <span class="drawer-spark">✦</span>
+            <span class="drawer-title">24 小时时间流转 · Time Variation</span>
+            <span id="timeline-readout" class="timeline-readout">实时 · --:--</span>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="btn-mode-auto" type="button" class="mini-pill active" data-mode="auto_24h" title="跟随现实时间自动切换三主题与光影">24h 自动</button>
+            <button id="btn-mode-gradient" type="button" class="mini-pill" data-mode="day_night_gradient" title="昼夜光影连续渐变">昼夜渐变</button>
+            <button id="btn-mode-demo" type="button" class="mini-pill" data-mode="demo_cycle" title="自动演示轮播三大主题">演示轮播</button>
+            <button id="btn-drawer-close" type="button" class="icon-mini-btn" title="收起">▾</button>
+          </div>
+        </div>
+
+        <!-- 交互式 24 小时彩色时间轴：点击/拖动任意时刻即时预览对应主题与光影 -->
+        <div class="timeline-wrap">
+          <div id="timeline-track" class="timeline-track" role="slider" aria-label="24 小时时间流转轴" aria-valuemin="0" aria-valuemax="24" tabindex="0">
+            <div id="timeline-segments" class="timeline-segments"></div>
+            <div id="timeline-needle" class="timeline-needle">
+              <span id="timeline-needle-label" class="timeline-needle-label">08:30</span>
+            </div>
+          </div>
+          <div class="timeline-ticks">
+            <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
+          </div>
+          <div id="timeline-legend" class="timeline-legend"></div>
+        </div>
+
+        <!-- 快捷设置行 -->
+        <div class="drawer-controls">
+          <div class="ctrl-group">
+            <span class="ctrl-label">画质档位</span>
+            <div class="seg-mini">
+              <button type="button" data-quality="ultra" class="seg-btn active">高清60</button>
+              <button type="button" data-quality="balanced" class="seg-btn">流畅30</button>
+              <button type="button" data-quality="eco" class="seg-btn">极致省电</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">组件样式</span>
+            <div class="seg-mini">
+              <button type="button" data-widget-style="compact_pill" class="seg-btn active">紧凑胶囊</button>
+              <button type="button" data-widget-style="liquid_glass_card" class="seg-btn">液态卡片</button>
+              <button type="button" data-widget-style="editorial_minimal" class="seg-btn">极简文字</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">滑轨周期</span>
+            <div class="seg-mini">
+              <button type="button" data-cycle="24h" class="seg-btn active">24h 一日轨</button>
+              <button type="button" data-cycle="12h" class="seg-btn">12h 半日轨</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">画面源</span>
+            <div class="seg-mini">
+              <button type="button" data-source="static" class="seg-btn active">动态视频</button>
+              <button type="button" data-source="static" class="seg-btn">纯净静帧</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">组件</span>
+            <div class="seg-mini">
+              <button id="btn-toggle-glide" type="button" class="seg-btn active" title="开启=Y轴随真实时间上下滑动（仅X轴可调）；关闭=Y轴自由固定（X/Y均可调）">时间滑移</button>
+              <button id="btn-toggle-calendar" type="button" class="seg-btn active">月历</button>
+              <button id="btn-resume-live" type="button" class="seg-btn hidden">恢复实时</button>
+            </div>
+          </div>
+          <div class="ctrl-group ctrl-pos-row">
+            <span class="ctrl-label">X 左右</span>
+            <input id="slider-pos-x" class="glass-slider" type="range" min="10" max="94" value="90" aria-label="组件左右位置 X" />
+            <span id="label-pos-x" class="ctrl-num">90%</span>
+            <span class="ctrl-label ctrl-label-gap">Y 上下</span>
+            <input id="slider-pos-y" class="glass-slider" type="range" min="12" max="86" value="48" aria-label="组件上下位置 Y" />
+            <span id="label-pos-y" class="ctrl-num">随时间</span>
+          </div>
+        </div>
+        <p class="drawer-hint">提示：拖动时间轴可预览任意时刻的晨/午/暮/夜光影变化 · 仅活跃主题解码视频，切至白艺术 Miku 或静帧时零视频解码开销</p>
+      </div>
+
+      <!-- 主液态玻璃胶囊 -->
+      <div class="dock-bar liquid-glass">
+        <div class="dock-themes" role="tablist" aria-label="三大主题切换">
+          <button type="button" class="theme-chip active" data-theme="shorekeeper_morning" title="守岸人 · 晨光自拍">
+            <span class="chip-swatch" style="--sw:#89c4ff"></span><span>晨光 · 守岸人</span>
+          </button>
+          <button type="button" class="theme-chip" data-theme="sora_noon" title="春日野穹 · 午间休憩">
+            <span class="chip-swatch" style="--sw:#ffc882"></span><span>午间 · 春日野穹</span>
+          </button>
+          <button type="button" class="theme-chip" data-theme="miku_whiteart" title="白艺术 · Miku">
+            <span class="chip-swatch" style="--sw:#e6ecf5"></span><span>白艺术 · Miku</span>
+          </button>
+        </div>
+        <div class="dock-sep" aria-hidden="true"></div>
+        <button id="btn-quick-mode" type="button" class="dock-mode-btn" title="切换 24h 自动 / 昼夜渐变 / 手动">
+          <span id="dock-mode-text">24h</span>
+        </button>
+        <button id="btn-drawer-toggle" type="button" class="dock-toggle-btn" title="展开/收起 24 小时时间轴与快捷设置">
+          <span class="toggle-icon">◔</span>
+          <span>时间轴</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
