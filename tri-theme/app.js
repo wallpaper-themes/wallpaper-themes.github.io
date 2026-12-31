@@ -310,7 +310,7 @@
   /* ---------- 舞台 16:9 锁定尺寸与 画布 HiDPI 缩放 ---------- */
   let stageW = window.innerWidth;
   let stageH = window.innerHeight;
-  let dpr = 1;
+  let dpr = 1, rigZoom = 1, spectrumIdle = false;
 
   function resizeStage() {
     stageW = Math.max(320, window.innerWidth);
@@ -331,12 +331,40 @@
     const capDpr = state.quality === 'balanced' ? 1.0 : 1.5;
     dpr = Math.min(window.devicePixelRatio || 1, capDpr);
 
-    dom.fxCanvas.width = Math.round(rigW * dpr);
-    dom.fxCanvas.height = Math.round(rigH * dpr);
-    dom.vizCanvas.width = Math.round(stageW * dpr);
-    dom.vizCanvas.height = Math.round(stageH * dpr);
+    const eco = state.quality === 'eco';
+    const vizOn = !eco && state.audioEnabled && state.audioStyle !== 'none';
+    // 留足弧线峰值、描边和双层波形的范围，侧边和圆环沿用全屏坐标。
+    const scale = state.audioScale / 100;
+    let top = 0, bottom = stageH;
+    if (state.audioStyle === 'arc_bottom') {
+      top = Math.max(0, Math.floor(stageH * 0.86 - 76 * scale - 12));
+    } else if (['classic_bars','wave_ocean','minimal_line','mirror_wave'].includes(state.audioStyle)) {
+      top = Math.max(0, Math.floor(stageH - 119 - 88 * scale));
+    } else if (state.audioStyle === 'top_curtain') {
+      bottom = Math.min(stageH, Math.ceil(78 * scale + 8));
+    }
+    const height = bottom - top;
+    const vizDpr = Math.min(window.devicePixelRatio || 1, state.quality === 'balanced' ? 1.25 : 2,
+      Math.sqrt(8294400 / (stageW * height)));
+    dom.vizCanvas.style.top = top + 'px';
+    dom.vizCanvas.style.height = height + 'px';
+    dom.vizCanvas.style.display = vizOn ? '' : 'none';
+    function fit(canvas, w, h) {
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+    fit(dom.fxCanvas, eco ? 1 : Math.round(rigW * dpr), eco ? 1 : Math.round(rigH * dpr));
+    fit(dom.vizCanvas, vizOn ? Math.round(stageW * vizDpr) : 1, vizOn ? Math.round(height * vizDpr) : 1);
     fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    vizCtx.setTransform(vizDpr, 0, 0, vizDpr, 0, -top * vizDpr);
+    spectrumIdle = false;
+    if (eco) miniCtx.clearRect(0, 0, dom.miniAudioCanvas.width, dom.miniAudioCanvas.height);
+    const strength = eco ? 0 : state.parallaxStrength / 100;
+    rigZoom = strength > 0.01 ? 1 + Math.max((18 * strength + 2) / rigW, (10 * strength + 2) / rigH) : 1;
+    if (strength <= 0.01) {
+      dom.sceneRig.style.transform = 'translate3d(-50%, -50%, 0)';
+      for (const name of ['tx','ty','rx','ry']) document.documentElement.style.removeProperty('--widget-' + name);
+    }
     fxW = rigW;
     fxH = rigH;
   }
@@ -470,7 +498,7 @@
   let lastAudioTime = 0;
 
   function handleAudioSamples(samples) {
-    if (!Array.isArray(samples) || samples.length < 32) return;
+    if ((!Array.isArray(samples) && !ArrayBuffer.isView(samples)) || samples.length < 32) return;
     const half = samples.length >> 1;
     let energy = 0;
     for (let i = 0; i < AUDIO_BINS; i++) {
@@ -491,14 +519,15 @@
   }
 
   function updateAudioSmooth(dt, nowSec) {
-    const idleFallback = !isWE && (performance.now() - lastAudioTime > 2000);
+    const age = performance.now() - lastAudioTime;
+    const idleFallback = !isWE && age > 2000;
     let bass = 0;
     for (let i = 0; i < AUDIO_BINS; i++) {
       let target = audioTarget[i];
       if (idleFallback) {
         // 浏览器独立预览时柔和模拟律动；Wallpaper Engine 内无音频时静默归零
         target = 0.08 + 0.14 * Math.abs(Math.sin(nowSec * 1.8 + i * 0.28)) * Math.max(0.2, Math.sin(nowSec * 0.5 + i * 0.08));
-      } else if (performance.now() - lastAudioTime > 1200) {
+      } else if (age > 1200) {
         target = 0;
       }
       const rate = target > audioSmooth[i] ? 16 : 6.5;
@@ -509,7 +538,10 @@
   }
 
   function drawAudioVisualizers() {
-    vizCtx.clearRect(0, 0, stageW, stageH);
+    const silent = isWE && audioSmooth.every(v => v < 0.0001);
+    if (silent && spectrumIdle) return;
+    spectrumIdle = silent;
+    if (state.audioEnabled && state.audioStyle !== 'none') vizCtx.clearRect(0, 0, stageW, stageH);
     const theme = THEMES[state.activeTheme];
     const barCol = theme.barColor;
 
@@ -821,6 +853,7 @@
     // 排版自适应
     applyWidgetLayout();
     syncVideoPlayback();
+    spectrumIdle = false;
     state.lastThemeApplied = themeId;
   }
 
@@ -1083,6 +1116,7 @@
     renderTimeRailTicks();
     applyWidgetLayout();
     resizeStage();
+    scheduleLoop();
     syncVideoPlayback();
     updateMediaCard();
   }
@@ -1289,7 +1323,12 @@
     return p[key] && p[key].value !== undefined ? p[key].value : cur;
   }
 
+  let fpsLimit = 60, nextFrameMs = 0;
   window.wallpaperPropertyListener = {
+    applyGeneralProperties(props) {
+      fpsLimit = Math.max(1, Math.min(60, Number(props?.fps) || 60));
+      nextFrameMs = 0;
+    },
     applyUserProperties(props) {
       if (!props) return;
       state.mode = readVal(props, 'time_mode', state.mode);
@@ -1345,6 +1384,7 @@
     },
     setPaused(paused) {
       state.isPaused = Boolean(paused);
+      body.classList.toggle('we-paused', state.isPaused);
       syncVideoPlayback();
       if (!state.isPaused && state.quality !== 'eco') scheduleLoop();
     }
@@ -1360,12 +1400,13 @@
     rafId = 0;
     if (state.isPaused || document.hidden || state.quality === 'eco') return;
 
-    const minInterval = state.quality === 'balanced' ? 32 : 0;
-    if (lastFrameMs && nowMs - lastFrameMs < minInterval) {
+    const minInterval = 1000 / Math.min(fpsLimit, state.quality === 'balanced' ? 30 : 60);
+    if (lastFrameMs && nowMs + 0.5 < nextFrameMs) {
       rafId = requestAnimationFrame(tick);
       return;
     }
-    const dt = lastFrameMs ? Math.min(0.06, (nowMs - lastFrameMs) / 1000) : 0.016;
+    nextFrameMs = (lastFrameMs && nowMs - nextFrameMs < minInterval ? nextFrameMs : nowMs) + minInterval;
+    const dt = lastFrameMs ? Math.min(0.1, (nowMs - lastFrameMs) / 1000) : 0.016;
     lastFrameMs = nowMs;
     const nowSec = nowMs * 0.001;
 
@@ -1387,7 +1428,7 @@
     if (pStr > 0.01) {
       const dx = (smoothPX - 0.5) * -18 * pStr;
       const dy = (smoothPY - 0.5) * -10 * pStr;
-      dom.sceneRig.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0) scale(1.03)`;
+      dom.sceneRig.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0) scale(${rigZoom})`;
       const wtx = (smoothPX - 0.5) * 8 * pStr;
       const wty = (smoothPY - 0.5) * 5 * pStr;
       const rx = (smoothPY - 0.5) * -4 * pStr;
@@ -1442,6 +1483,6 @@
   applyThemeVisuals(state.activeTheme);
   syncUIVisibility();
   updateClock();
-  setInterval(updateClock, 500);
+  setInterval(() => { if (!state.isPaused && !document.hidden) updateClock(); }, 500);
   scheduleLoop();
 })();

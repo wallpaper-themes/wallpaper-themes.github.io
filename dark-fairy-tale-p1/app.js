@@ -194,7 +194,18 @@
   function preloadNeighbors(index) {
     ensureSlideLoaded(index);
     ensureSlideLoaded(index + 1);
-    ensureSlideLoaded(index + 2);
+    // Hold only the current frame and its immediate neighbours at full resolution.
+    slides.forEach((el, i) => {
+      if (el.matches(".is-active, .is-leaving")) return;
+      const distance = Math.abs(i - index);
+      if (distance > 1 && distance < SCENES.length - 1) {
+        const img = el.querySelector("img");
+        if (img.hasAttribute("src")) {
+          img.dataset.src = img.getAttribute("src");
+          img.removeAttribute("src");
+        }
+      }
+    });
     ensureSlideLoaded(index - 1);
   }
 
@@ -241,11 +252,8 @@
       panel.tabIndex = 0;
 
       const img = document.createElement("img");
-      if (i < 4) {
-        img.src = scene.sceneSrc;
-      } else {
-        img.dataset.src = scene.sceneSrc;
-      }
+      img.dataset.src = scene.sceneSrc;
+      img.loading = "lazy";
       img.alt = `第 ${scene.num} 幕：${scene.title} · ${scene.subtitle}`;
       img.decoding = "async";
       img.draggable = false;
@@ -373,7 +381,7 @@
 
     state.current = nextIdx;
     state.elapsedMs = 0;
-    progressFill.style.width = "0%";
+    progressFill.style.transform = "scaleX(0)";
 
     thumbButtons.forEach((btn, i) => {
       const active = i === nextIdx;
@@ -399,7 +407,7 @@
     app.classList.toggle("is-paused", !playing);
     btnPlayPause.setAttribute("aria-pressed", playing ? "true" : "false");
     btnPlayPause.setAttribute("aria-label", playing ? "暂停自动轮映" : "开始自动轮映");
-    state.lastFrameTs = performance.now();
+    syncLoop();
   }
 
   function setIntervalMs(ms) {
@@ -409,7 +417,7 @@
     speedButtons.forEach((btn) => {
       btn.classList.toggle("is-active", Number(btn.dataset.interval) === ms);
     });
-    progressFill.style.width = "0%";
+    progressFill.style.transform = "scaleX(0)";
   }
 
   function setMode(mode) {
@@ -421,13 +429,19 @@
     btnModeReel.classList.toggle("is-active", mode === "reel");
 
     state.elapsedMs = 0;
-    progressFill.style.width = "0%";
+    progressFill.style.transform = "scaleX(0)";
 
     if (mode === "reel") {
       SCENES.forEach((_, idx) => ensureReelPanelLoaded(idx));
       scrollReelToPanel(state.current, false);
     } else {
-      restartKenBurns(slides[state.current], SCENES[state.current].kb);
+      slides.forEach((slide, index) => {
+        slide.classList.toggle("is-active", index === state.current);
+        slide.classList.remove("is-leaving", "kb-run");
+        slide.setAttribute("aria-hidden", String(index !== state.current));
+      });
+      goToScene(state.current, { initial: true });
+      reelPanels.forEach(panel => panel.querySelector("img").removeAttribute("src"));
     }
   }
 
@@ -443,6 +457,7 @@
 
   function setInfoOpen(open) {
     state.infoOpen = open;
+    syncLoop();
     infoDrawer.hidden = !open;
     btnInfo.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
@@ -454,6 +469,9 @@
 
   function setParticlesOn(on) {
     state.particlesOn = on;
+    resizeCanvas();
+    initParticles();
+    drawParticles(performance.now(), 0);
     app.dataset.particles = on ? "on" : "off";
     btnParticles.classList.toggle("is-active", on);
     btnParticles.setAttribute("aria-pressed", on ? "true" : "false");
@@ -502,7 +520,7 @@
       centerActiveThumb(closest);
     }
     const maxScroll = Math.max(1, reelViewport.scrollWidth - reelViewport.clientWidth);
-    progressFill.style.width = `${Math.min(100, (reelViewport.scrollLeft / maxScroll) * 100).toFixed(2)}%`;
+    progressFill.style.transform = `scaleX(${Math.min(1, reelViewport.scrollLeft / maxScroll)})`;
   }
 
   reelViewport.addEventListener("scroll", syncCurrentFromReelScroll, { passive: true });
@@ -556,16 +574,45 @@
   }, { passive: true });
 
   // ── Main Animation Loop (Progress + Reel Auto-Glide) ──
+  let frame = 0, hostPaused = false, nextFrame = 0, fps = 30;
+  function syncLoop() {
+    const paused = document.hidden || hostPaused || !state.playing || state.infoOpen;
+    app.classList.toggle("suspended", paused);
+    if (paused) {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+    } else if (!frame) {
+      state.lastFrameTs = nextFrame = 0;
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  document.addEventListener("visibilitychange", syncLoop);
+  window.wallpaperPropertyListener = {
+    setPaused(value) { hostPaused = !!value; syncLoop(); },
+    applyGeneralProperties(props) {
+      if (props.fps) fps = Math.max(1, Math.min(60, Number(props.fps) || 30));
+    },
+    applyUserProperties(props) {
+      if (props.show_controls) setUIVisible(props.show_controls.value);
+      if (props.show_caption) setCaptionVisible(props.show_caption.value);
+      if (props.snow) setParticlesOn(props.snow.value && !reducedMotionQuery.matches);
+      if (props.duration) setIntervalMs(Number(props.duration.value) * 1000);
+    }
+  };
   function tick(now) {
+    frame = requestAnimationFrame(tick);
+    if (now + 0.5 < nextFrame) return;
+    const interval = 1000 / fps;
+    nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
     if (!state.lastFrameTs) state.lastFrameTs = now;
-    const dt = Math.min(100, now - state.lastFrameTs);
+    const dt = Math.min(Math.max(100, 2 * interval), now - state.lastFrameTs);
     state.lastFrameTs = now;
 
     if (state.playing && !state.infoOpen) {
       if (state.mode === "cinema") {
         state.elapsedMs += dt;
         const pct = Math.min(100, (state.elapsedMs / state.intervalMs) * 100);
-        progressFill.style.width = `${pct.toFixed(2)}%`;
+        progressFill.style.transform = `scaleX(${pct / 100})`;
         if (state.elapsedMs >= state.intervalMs) {
           goToScene(state.current + 1);
         }
@@ -587,7 +634,7 @@
     }
 
     drawParticles(now, dt);
-    window.requestAnimationFrame(tick);
+
   }
 
   // ── Ambient Snow & Silver Starlight Canvas ──
@@ -597,9 +644,14 @@
   let ch = 0;
 
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
     cw = window.innerWidth;
     ch = window.innerHeight;
+    if (!state.particlesOn || reducedMotionQuery.matches) {
+      canvas.width = canvas.height = 1;
+      return;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2073600 / Math.max(1, cw * ch)));
     canvas.width = Math.floor(cw * dpr);
     canvas.height = Math.floor(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -632,10 +684,7 @@
 
   function drawParticles(now, dt) {
     if (!ctx) return;
-    if (!state.particlesOn || reducedMotionQuery.matches) {
-      ctx.clearRect(0, 0, cw, ch);
-      return;
-    }
+    if (!state.particlesOn || reducedMotionQuery.matches) return;
 
     ctx.clearRect(0, 0, cw, ch);
     const sec = dt / 1000;
@@ -676,7 +725,8 @@
 
   window.addEventListener("resize", () => {
     resizeCanvas();
-    if (particles.length === 0) initParticles();
+    initParticles();
+    drawParticles(performance.now(), 0);
     if (state.mode === "reel") syncCurrentFromReelScroll();
   });
 
@@ -771,13 +821,11 @@
   });
 
   // ── Initialize ──
-  resizeCanvas();
-  initParticles();
   buildFilmstrip();
   buildReel();
   syncKenBurnsDuration();
   setPlaying(state.playing);
   setParticlesOn(state.particlesOn);
   goToScene(0, { initial: true });
-  window.requestAnimationFrame(tick);
+
 })();

@@ -534,7 +534,10 @@
     root.style.setProperty('--focus-y', `${clamp(state.focusY, 0, 100)}%`);
 
     const pFactor = clamp(state.mouseParallaxStrength, 0, 200) / 100;
-    const extraScale = state.qualityMode === 'ultra' && state.ultraParallax && pFactor > 0 ? 1 + 0.025 * Math.min(pFactor, 1.4) : 1;
+    const extraScale = state.qualityMode === 'ultra' && state.ultraParallax && pFactor > 0 ? 1 + Math.max(
+      (20 * pFactor + 2) / Math.max(1, innerWidth),
+      (14 * pFactor + 2) / Math.max(1, innerHeight)
+    ) : 1;
     computedZoomScale = (clamp(state.zoomScale, 100, 135) / 100) * extraScale;
     computedWidgetScale = clamp(state.widgetScale, 50, 160) / 100;
     computedWidgetZPx = clamp(state.widgetZ, -100, 100) * 2.2;
@@ -871,21 +874,32 @@
   }
 
   // ---------- 轻量统一 Canvas 渲染循环（dpr=1 软特效 + 离线精灵缓存 + 自适应帧率） ----------
+  let audioW = 280, audioH = 36, fxDirty = false, previousTick = 0;
   function resizeCanvases() {
     // 全屏 FX 画布使用 dpr=1（4 倍更低显存与填充率，视频与字体依然原生 4K 清晰）
     const w = window.innerWidth;
     const h = window.innerHeight;
-    fxCanvas.width = Math.max(1, w);
-    fxCanvas.height = Math.max(1, h);
+    if (fxCanvas.width !== w || fxCanvas.height !== h) {
+      fxCanvas.width = Math.max(1, w);
+      fxCanvas.height = Math.max(1, h);
+      particles = [];
+    }
     fxCtx.setTransform(1, 0, 0, 1, 0, 0);
 
     if (audioCanvas && audioCtx) {
       const rect = audioCanvas.getBoundingClientRect();
       const aw = Math.max(200, Math.round(rect.width || 280));
       const ah = Math.max(28, Math.round(rect.height || 36));
-      audioCanvas.width = aw;
-      audioCanvas.height = ah;
-      audioCtx.setTransform(1, 0, 0, 1, 0, 0);
+      // Keep soft full-screen effects at 1x, but render the fine spectrum at physical resolution.
+      const ratio = clamp(window.devicePixelRatio || 1, 1, 2);
+      audioW = aw;
+      audioH = ah;
+      const pw = Math.round(aw * ratio), ph = Math.round(ah * ratio);
+      if (audioCanvas.width !== pw || audioCanvas.height !== ph) {
+        audioCanvas.width = pw;
+        audioCanvas.height = ph;
+      }
+      audioCtx.setTransform(pw / aw, 0, 0, ph / ah, 0, 0);
     }
   }
 
@@ -958,7 +972,13 @@
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    if (state.qualityMode !== 'ultra' && fxCanvas.width > 1) {
+      fxCanvas.width = fxCanvas.height = 1;
+    } else if (fxDirty) {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    }
+    fxDirty = false;
+    previousTick = 0;
     if (audioCtx && audioCanvas) {
       audioCtx.clearRect(0, 0, audioCanvas.width, audioCanvas.height);
     }
@@ -989,11 +1009,11 @@
     if (!audioCtx || !audioCanvas || !state.widgetEnabled || !state.audioBarEnabled) return;
     // 静音待机时仅 10fps 轻量呼吸，有音频输入时 24fps 丝滑跳动
     const minInterval = hasExternalAudio && audioEnergy > 0.015 ? 42 : 100;
-    if (ts - lastAudioDrawTs < minInterval) return;
-    lastAudioDrawTs = ts;
+    if (ts - lastAudioDrawTs < minInterval - 0.5) return;
+    lastAudioDrawTs = ts - lastAudioDrawTs >= 2 * minInterval ? ts : lastAudioDrawTs + minInterval;
 
-    const w = audioCanvas.width || 280;
-    const h = audioCanvas.height || 36;
+    const w = audioW;
+    const h = audioH;
     audioCtx.clearRect(0, 0, w, h);
 
     const t = ts * 0.0018;
@@ -1115,8 +1135,12 @@
     const mouseActive = ts - lastMouseTs < 1000 || trailPoints.length > 0 || ripples.length > 0;
     const capFps = Math.min(state.fpsLimit || 60, mouseActive ? 30 : 18);
     const minDelta = 1000 / Math.max(10, capFps);
-    if (ts - lastFrameTs < minDelta) return;
-    lastFrameTs = ts;
+    if (ts - lastFrameTs < minDelta - 0.5) return;
+    lastFrameTs = ts - lastFrameTs >= 2 * minDelta ? ts : lastFrameTs + minDelta;
+    const dt = previousTick ? clamp(ts - previousTick, 1, 100) : minDelta;
+    previousTick = ts;
+    const drift = dt * 0.018;
+    const trailStep = dt * 0.030;
 
     if (isGradientMode()) {
       updateAtmosphere(new Date());
@@ -1156,7 +1180,14 @@
     // 3. 全屏 FX Canvas 绘制（零 shadowBlur，全 sprites drawImage）
     const w = fxCanvas.width;
     const h = fxCanvas.height;
-    fxCtx.clearRect(0, 0, w, h);
+    if (!state.mouseTrailEnabled) trailPoints.length = 0;
+    if (fxDirty) fxCtx.clearRect(0, 0, w, h);
+    fxDirty = state.ultraParticles || (state.kimiElementsEnabled && state.kimiConstellationEnabled) ||
+      trailPoints.length > 0 || ripples.length > 0;
+    if (!fxDirty) {
+      drawAudioVisualizer(ts);
+      return;
+    }
 
     if (state.kimiElementsEnabled && state.kimiConstellationEnabled) {
       const kAlpha = clamp(state.kimiElementsOpacity, 20, 100) / 100;
@@ -1184,9 +1215,9 @@
       fxCtx.textBaseline = 'middle';
       for (let i = 0; i < glyphs.length; i++) {
         const g = glyphs[i];
-        g.x += g.vx;
-        g.y += g.vy;
-        g.phase += g.speed;
+        g.x += g.vx * drift;
+        g.y += g.vy * drift;
+        g.phase += g.speed * drift;
         if (g.y < reg.minY * h - 18) {
           g.y = reg.maxY * h + 10;
           g.x = (reg.minX + Math.random() * (reg.maxX - reg.minX)) * w;
@@ -1205,9 +1236,9 @@
       const boost = 1 + audioEnergy * 0.55;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.phase += p.speed;
+        p.x += p.vx * drift;
+        p.y += p.vy * drift;
+        p.phase += p.speed * drift;
         if (p.y < -12) { p.y = h + 12; p.x = Math.random() * w; }
         if (p.x < -12) p.x = w + 12;
         if (p.x > w + 12) p.x = -12;
@@ -1261,9 +1292,9 @@
 
       for (let i = trailPoints.length - 1; i >= 0; i--) {
         const p = trailPoints[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= state.mouseTrailStyle === 'ribbon' ? 0.068 : 0.048;
+        p.x += p.vx * trailStep;
+        p.y += p.vy * trailStep;
+        p.life -= (state.mouseTrailStyle === 'ribbon' ? 0.068 : 0.048) * trailStep;
         if (p.life <= 0) trailPoints.splice(i, 1);
       }
     }
@@ -1271,8 +1302,8 @@
     // 点击律动波纹（双层描边，零 shadowBlur）
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
-      rp.r += rp.speed;
-      rp.life -= 0.036;
+      rp.r += rp.speed * trailStep;
+      rp.life -= 0.036 * trailStep;
       if (rp.life <= 0) {
         ripples.splice(i, 1);
         continue;
@@ -1362,6 +1393,7 @@
   }, { passive: true });
 
   window.addEventListener('resize', () => {
+    applyLayoutVars();
     if (shouldRunFxLoop()) {
       resizeCanvases();
       createParticles();

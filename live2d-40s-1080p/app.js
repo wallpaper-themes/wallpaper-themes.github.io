@@ -9,6 +9,11 @@
 
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  let inEngine = typeof window.wallpaperRegisterAudioListener === 'function' ||
+    typeof window.wallpaperRegisterMediaStatusListener === 'function' ||
+    /WallpaperEngine/i.test(navigator.userAgent);
+  let paused = false, pending = 0, fps = 60, nextFrame = 0, video = null;
+  const suspended = () => paused || document.hidden;
   const state = {
     parallax: !reducedMotion,
     particles: true,
@@ -80,7 +85,14 @@
   function resize() {
     vw = window.innerWidth;
     vh = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const fx = state.particles || state.formulas;
+    canvas.style.display = fx ? 'block' : 'none';
+    dpr = fx ? Math.min(window.devicePixelRatio || 1, 2,
+      Math.sqrt(8294400 / Math.max(1, vw * vh))) : 0;
+    if (!fx) {
+      canvas.width = canvas.height = 1;
+      return;
+    }
     canvas.width = Math.max(1, Math.floor(vw * dpr));
     canvas.height = Math.max(1, Math.floor(vh * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -90,10 +102,10 @@
   function getArtworkRect() {
     const posX = vw <= 720 ? 0.62 : 0.54;
     const posY = vw <= 720 ? 0.45 : 0.46;
-    const frameW = vw * 1.08;
-    const frameH = vh * 1.08;
-    const frameLeft = -vw * 0.04;
-    const frameTop = -vh * 0.04;
+    const frameW = vw * (state.parallax ? 1.08 : 1);
+    const frameH = vh * (state.parallax ? 1.08 : 1);
+    const frameLeft = (vw - frameW) / 2;
+    const frameTop = (vh - frameH) / 2;
 
     const imgAspect = ART_W / ART_H;
     const boxAspect = frameW / frameH;
@@ -551,8 +563,9 @@
       }
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
-      sp.vx *= 0.96;
-      sp.vy *= 0.96;
+      const damping = Math.pow(0.96, 60 * dt);
+      sp.vx *= damping;
+      sp.vy *= damping;
 
       const [r, g, b] = sp.color;
       if (sp.hex) {
@@ -662,7 +675,7 @@
   }
 
   function syncClockTimer() {
-    if (state.clock) {
+    if (state.clock && !suspended()) {
       updateClock();
       if (!clockTimer) {
         clockTimer = window.setInterval(updateClock, 1000);
@@ -721,23 +734,26 @@
       setPanelOpen(false);
       controlToggle.focus();
     } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      toggleFullscreen();
+      if (!inEngine) toggleFullscreen();
     }
   });
 
   btnParallax.addEventListener('click', () => {
     state.parallax = !state.parallax;
+    syncRender();
     setSwitchUI(btnParallax, state.parallax);
   });
 
   btnParticles.addEventListener('click', () => {
     state.particles = !state.particles;
+    syncRender();
     setSwitchUI(btnParticles, state.particles);
     if (!state.particles) cursorSparks.length = 0;
   });
 
   btnFormulas.addEventListener('click', () => {
     state.formulas = !state.formulas;
+    syncRender();
     setSwitchUI(btnFormulas, state.formulas);
   });
 
@@ -757,6 +773,7 @@
   let lastSparkTime = 0;
 
   function onPointerMove(clientX, clientY) {
+    if (suspended() || !(state.particles || state.formulas || state.parallax)) return;
     const now = performance.now();
     pointer.vx = clientX - pointer.px;
     pointer.vy = clientY - pointer.py;
@@ -799,7 +816,42 @@
   // ---------------- Main Animation Loop ----------------
   let lastFrame = performance.now();
 
+  function schedule() {
+    if (!pending && !suspended() && (state.parallax || state.particles || state.formulas)) {
+      pending = requestAnimationFrame(frame);
+    }
+  }
+
+  function syncRender() {
+    document.body.classList.toggle('paused', suspended());
+    document.body.classList.toggle('fixed', !state.parallax);
+    if (!state.parallax) {
+      artworkWrap.style.transform = 'none';
+      Object.assign(view, {tx: 0, ty: 0, rx: 0, ry: 0, scale: 1});
+    }
+    resize();
+    syncClockTimer();
+    if (suspended()) {
+      if (pending) cancelAnimationFrame(pending);
+      pending = 0;
+      video?.pause();
+      return;
+    }
+    if (video && video.paused && !video.error) {
+      video.play().catch(() => document.body.classList.remove('playing'));
+    }
+    nextFrame = 0;
+    lastFrame = performance.now();
+    schedule();
+  }
+
   function frame(now) {
+    pending = 0;
+    if (suspended()) return;
+    schedule();
+    if (now + 0.5 < nextFrame) return;
+    const interval = 1000 / fps;
+    nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
     lastFrame = now;
     const t = now * 0.001;
@@ -828,7 +880,7 @@
     const targetTy = state.parallax ? -pointer.cy * 13 + breathTy * (0.45 + 0.55 * idleFactor) : 0;
     const targetRy = state.parallax ? pointer.cx * 3.1 + breathRy * (0.4 + 0.6 * idleFactor) : 0;
     const targetRx = state.parallax ? -pointer.cy * 2.4 + breathRx * (0.4 + 0.6 * idleFactor) : 0;
-    const targetScale = state.parallax ? breathScale : 1.02;
+    const targetScale = state.parallax ? breathScale : 1;
 
     view.tx += (targetTx - view.tx) * lerpSpeed;
     view.ty += (targetTy - view.ty) * lerpSpeed;
@@ -836,14 +888,14 @@
     view.ry += (targetRy - view.ry) * lerpSpeed;
     view.scale += (targetScale - view.scale) * lerpSpeed;
 
-    artworkWrap.style.transform =
+    if (state.parallax) artworkWrap.style.transform =
       `translate3d(${view.tx.toFixed(2)}px, ${view.ty.toFixed(2)}px, 0px) ` +
       `rotateX(${view.rx.toFixed(3)}deg) rotateY(${view.ry.toFixed(3)}deg) ` +
       `scale(${view.scale.toFixed(4)})`;
 
     // Canvas FX rendering
-    ctx.clearRect(0, 0, vw, vh);
     if (state.particles || state.formulas) {
+      ctx.clearRect(0, 0, vw, vh);
       const rect = getArtworkRect();
       if (state.formulas) {
         renderFormulas(t);
@@ -853,17 +905,41 @@
       }
     }
 
-    window.requestAnimationFrame(frame);
   }
 
-  // Ensure artwork renders crisp even if loaded from cache
-  if (artworkEl && !artworkEl.complete) {
-    artworkEl.addEventListener('load', () => {
-      resize();
-    }, { once: true });
+  function setupEngine() {
+    if (video) return;
+    inEngine = true;
+    document.body.classList.add('engine');
+    state.particles = state.parallax = state.formulas = false;
+    video = document.createElement('video');
+    video.className = 'artwork loop';
+    video.loop = video.muted = video.playsInline = true;
+    video.addEventListener('playing', () => document.body.classList.add('playing'));
+    video.addEventListener('error', () => document.body.classList.remove('playing'));
+    video.src = './assets/loop.webm';
+    artworkEl.after(video);
   }
 
-  resize();
+  window.wallpaperPropertyListener = {
+    applyGeneralProperties(props) {
+      if (props.fps) fps = clamp(Number(props.fps) || 30, 1, 60);
+      if (!video) { setupEngine(); syncRender(); }
+    },
+    applyUserProperties(props) {
+      setupEngine();
+      for (const key of ['clock', 'particles', 'formulas']) {
+        if (props[key]) state[key] = Boolean(props[key].value);
+      }
+      syncRender();
+    },
+    setPaused(value) {
+      paused = Boolean(value);
+      syncRender();
+    }
+  };
+  document.addEventListener('visibilitychange', syncRender);
+  if (inEngine) setupEngine();
   initParticles();
-  window.requestAnimationFrame(frame);
+  syncRender();
 })();

@@ -296,6 +296,16 @@
   /* ---------- 舞台尺寸与画布 ---------- */
   let stageW = window.innerWidth, stageH = window.innerHeight, dpr = 1, fxW = 1920, fxH = 1080;
 
+  let audioIdle = false, rigScale = 1, fxDirty = true;
+  function sizeBuffer(ctx, w, h, ratio, left = 0, top = 0) {
+    const c = ctx.canvas;
+    const width = Math.max(1, Math.round(w * ratio));
+    const height = Math.max(1, Math.round(h * ratio));
+    if (c.width !== width) c.width = width;
+    if (c.height !== height) c.height = height;
+    ctx.setTransform(ratio, 0, 0, ratio, -left * ratio, -top * ratio);
+  }
+
   function resizeStage() {
     stageW = Math.max(320, window.innerWidth);
     stageH = Math.max(240, window.innerHeight);
@@ -307,14 +317,41 @@
     document.documentElement.style.setProperty('--rig-w', `${rigW.toFixed(1)}px`);
     document.documentElement.style.setProperty('--rig-h', `${rigH.toFixed(1)}px`);
 
-    const capDpr = state.quality === 'balanced' ? 1.0 : 1.5;
-    dpr = Math.min(window.devicePixelRatio || 1, capDpr);
-    dom.fxCanvas.width = Math.round(rigW * dpr);
-    dom.fxCanvas.height = Math.round(rigH * dpr);
-    dom.vizCanvas.width = Math.round(stageW * dpr);
-    dom.vizCanvas.height = Math.round(stageH * dpr);
-    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const active = state.quality !== 'eco';
+    const ps = active ? state.parallaxStrength / 100 : 0;
+    rigScale = ps > 0.01 ? Math.max(1, (stageW + 18 * ps + 2) / rigW, (stageH + 10 * ps + 2) / rigH) : 1;
+    if (ps <= 0.01) {
+      dom.sceneRig.style.transform = 'translate3d(-50%, -50%, 0)';
+      for (const key of ['tx','ty','rx','ry']) document.documentElement.style.removeProperty('--widget-' + key);
+    }
+
+    const pixelRatio = window.devicePixelRatio || 1;
+    dpr = Math.min(pixelRatio, state.quality === 'balanced' ? 1 : 1.5);
+    sizeBuffer(fxCtx, rigW, rigH, active ? dpr : 0);
+    fxDirty = true;
+    // Keep only the visible spectrum band, with stroke margins at maximum amplitude.
+    const scale = state.audioScale / 100, style = state.audioStyle;
+    let left = 0, top = 0, width = stageW, height = stageH;
+    if (style === 'arc_bottom') {
+      left = Math.max(0, Math.floor(stageW / 2 - (stageH * 0.58 + 6 + 74 * scale) * Math.sin(Math.PI * 0.21) - 5));
+      top = Math.max(0, Math.floor(stageH * 0.86 - 12 - 74 * scale));
+      width -= 2 * left;
+      height -= top;
+    } else if (['wave_ocean','minimal_line','classic_bars','mirror_wave'].includes(style)) {
+      top = Math.max(0, Math.floor(stageH - 120 - 90 * scale));
+      height -= top;
+    } else if (style === 'top_curtain') {
+      height = Math.min(stageH, Math.ceil(10 + 78 * scale));
+    } else if (style === 'side_left' || style === 'side_right') {
+      width = Math.min(stageW, Math.ceil(24 + 74 * scale));
+      if (style === 'side_right') left = stageW - width;
+    }
+    const visible = active && state.audioEnabled && style !== 'none';
+    Object.assign(dom.vizCanvas.style, {display: visible ? 'block' : 'none', left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px'});
+    const sharp = Math.min(pixelRatio, state.quality === 'balanced' ? 1.25 : 2);
+    sizeBuffer(vizCtx, width, height, visible ? Math.min(sharp, Math.sqrt(8294400 / (width * height))) : 0, left, top);
+    sizeBuffer(miniCtx, 224, 22, active ? sharp : 0);
+    audioIdle = false;
     fxW = rigW; fxH = rigH;
   }
 
@@ -335,6 +372,9 @@
   }
 
   function stepAndDrawParticles(dt, nowSec, bass) {
+    const moving = state.particleDensity > 0 || trails.length || ripples.length;
+    if (!moving && !fxDirty) return;
+    fxDirty = moving;
     fxCtx.clearRect(0, 0, fxW, fxH);
     const set = SPRITES[state.activeMood] || SPRITES.pure_white;
     const density = (state.particleDensity / 100) * (state.quality === 'balanced' ? 0.55 : 1.0);
@@ -410,7 +450,7 @@
 
   if (typeof window.wallpaperRegisterAudioListener === 'function') {
     window.wallpaperRegisterAudioListener((samples) => {
-      if (!Array.isArray(samples) || samples.length < 32) return;
+      if (state.isPaused || state.quality === 'eco' || !samples || samples.length < 32) return;
       const half = samples.length >> 1;
       let energy = 0;
       for (let i = 0; i < AUDIO_BINS; i++) {
@@ -419,18 +459,19 @@
         const w = Math.min(1.2, Math.max(0, v * state.audioSensitivity * (1 + i * 0.012)));
         audioTarget[i] = w; energy += w;
       }
-      if (energy > 0.06) lastAudioTime = performance.now();
+      if (energy > 0.06) { lastAudioTime = performance.now(); audioIdle = false; }
     });
   }
 
   function updateAudioSmooth(dt, nowSec) {
-    const idleFallback = !isWE && (performance.now() - lastAudioTime > 2000);
+    const age = performance.now() - lastAudioTime;
+    const idleFallback = !isWE && age > 2000;
     let bass = 0;
     for (let i = 0; i < AUDIO_BINS; i++) {
       let target = audioTarget[i];
       if (idleFallback) {
         target = 0.08 + 0.14 * Math.abs(Math.sin(nowSec * 1.8 + i * 0.28)) * Math.max(0.2, Math.sin(nowSec * 0.5 + i * 0.08));
-      } else if (performance.now() - lastAudioTime > 1200) target = 0;
+      } else if (age > 1200) target = 0;
       audioSmooth[i] += (target - audioSmooth[i]) * Math.min(1, dt * (target > audioSmooth[i] ? 16 : 6.5));
       if (i < 10) bass += audioSmooth[i];
     }
@@ -442,7 +483,7 @@
     const barCol = MOODS[state.activeMood].barColor;
 
     if (state.audioWidgetBar && state.widgetEnabled && state.widgetStyle !== 'compact_pill') {
-      const mw = dom.miniAudioCanvas.width, mh = dom.miniAudioCanvas.height;
+      const mw = 224, mh = 22;
       miniCtx.clearRect(0, 0, mw, mh);
       const n = 28, step = mw / n;
       miniCtx.fillStyle = barCol;
@@ -664,14 +705,18 @@
   function applyMoodsAndTime() {
     const h = getEffectiveHour();
     const { weights, dominant } = computeMoodWeights(h);
+    if (state.activeMood !== dominant) audioIdle = false;
     state.activeMood = dominant;
+    // Source-over compositing requires an opaque base to avoid a dark midpoint.
+    let cumulative = 0;
 
     for (const id of MOOD_ORDER) {
       const el = layerEls[id];
       if (!el) continue;
       const w = weights[id] || 0;
       el.style.transition = state.scrubHour !== null ? 'none' : 'opacity 0.9s ease';
-      el.style.opacity = w.toFixed(3);
+      cumulative += w;
+      el.style.opacity = (id === MOOD_ORDER[0] ? 1 : cumulative ? w / cumulative : 0).toFixed(4);
     }
 
     const m = MOODS[dominant];
@@ -726,6 +771,7 @@
   }
 
   function updateClock() {
+    if (state.isPaused || document.hidden) return;
     const now = new Date();
     const sec = now.getSeconds();
     if (sec === state.lastClockSecond && state.scrubHour === null) return;
@@ -890,6 +936,9 @@
   const readV = (p, k, c) => (p[k] && p[k].value !== undefined ? p[k].value : c);
 
   window.wallpaperPropertyListener = {
+    applyGeneralProperties(p) {
+      if (p && p.fps) fpsLimit = Math.min(144, Math.max(1, Number(p.fps) || 60));
+    },
     applyUserProperties(p) {
       if (!p) return;
       state.mode = readV(p, 'time_mode', state.mode);
@@ -937,13 +986,16 @@
   };
 
   /* ---------- 主循环（Eco 模式仅停 rAF，保留 setInterval 胶囊竖向滑移！） ---------- */
+  let dueMs = 0, fpsLimit = 60;
   let rafId = 0, lastMs = 0, fpsCount = 0, fpsWin = performance.now();
   function tick(nowMs) {
     rafId = 0;
     if (state.isPaused || document.hidden || state.quality === 'eco') return;
-    if (lastMs && nowMs - lastMs < (state.quality === 'balanced' ? 32 : 0)) {
+    const interval = 1000 / (state.quality === 'balanced' ? Math.min(30, fpsLimit) : fpsLimit);
+    if (lastMs && nowMs + 0.5 < dueMs) {
       rafId = requestAnimationFrame(tick); return;
     }
+    dueMs = (!lastMs || nowMs - dueMs >= interval ? nowMs : dueMs) + interval;
     const dt = lastMs ? Math.min(0.06, (nowMs - lastMs) / 1000) : 0.016;
     lastMs = nowMs;
     const nowSec = nowMs * 0.001;
@@ -958,16 +1010,22 @@
     smoothPY += (pointerY - smoothPY) * ease;
     const ps = state.parallaxStrength / 100;
     if (ps > 0.01) {
-      dom.sceneRig.style.transform = `translate3d(calc(-50% + ${((smoothPX - 0.5) * -18 * ps).toFixed(1)}px), calc(-50% + ${((smoothPY - 0.5) * -10 * ps).toFixed(1)}px), 0) scale(1.03)`;
+      dom.sceneRig.style.transform = `translate3d(calc(-50% + ${((smoothPX - 0.5) * -18 * ps).toFixed(1)}px), calc(-50% + ${((smoothPY - 0.5) * -10 * ps).toFixed(1)}px), 0) scale(${rigScale})`;
       document.documentElement.style.setProperty('--widget-tx', `${((smoothPX - 0.5) * 8 * ps).toFixed(1)}px`);
       document.documentElement.style.setProperty('--widget-ty', `${((smoothPY - 0.5) * 5 * ps).toFixed(1)}px`);
       document.documentElement.style.setProperty('--widget-rx', `${((smoothPY - 0.5) * -4 * ps).toFixed(2)}deg`);
       document.documentElement.style.setProperty('--widget-ry', `${((smoothPX - 0.5) * 5 * ps).toFixed(2)}deg`);
     }
 
-    const bass = updateAudioSmooth(dt, nowSec);
+    const bass = audioIdle ? 0 : updateAudioSmooth(dt, nowSec);
     stepAndDrawParticles(dt, nowSec, bass);
-    drawAudio();
+    if (!audioIdle) {
+      if (isWE && performance.now() - lastAudioTime > 1200 && audioSmooth.every(v => v < 0.0001)) {
+        audioSmooth.fill(0);
+        audioIdle = true;
+      }
+      drawAudio();
+    }
 
     if (state.showFps) {
       fpsCount++;

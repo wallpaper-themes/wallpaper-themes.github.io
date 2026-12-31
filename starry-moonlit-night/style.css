@@ -95,6 +95,7 @@ body[data-motion="realtime"][data-gl-ready="on"] .static-img {
 body[data-motion="realtime"] .video-lite {
   display: none !important;
 }
+body:not([data-gl-ready="on"]) .scene-gl,
 body[data-motion="static"] .scene-gl,
 body[data-motion="static"] .video-lite {
   display: none !important;

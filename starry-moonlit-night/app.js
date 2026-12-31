@@ -228,7 +228,7 @@
     uniform vec2 uMouseUv;
     uniform float uMouseVel;
     uniform float uHairStrength;
-    uniform float uGlowEnabled;
+    uniform float uGlowEnabled, uStarsEnabled;
     uniform float uAudioEnergy;
     uniform float uBlink;
     uniform vec4 uEyeBounds;
@@ -251,6 +251,10 @@
       vec2 viewUv = (vUv - 0.5) / max(uZoom, 0.5) + uCamCenter;
       vec2 uv = coverUv(viewUv, uRes, uImgRes, uFitContain);
 
+      if (uFitContain > 0.5 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) {
+        gl_FragColor = vec4(0.016, 0.012, 0.047, 1.0);
+        return;
+      }
       // Horizontal mirror (keeps panel text unaffected)
       if (uMirror > 0.5) {
         uv.x = 1.0 - uv.x;
@@ -265,28 +269,33 @@
       float hairW = mask.r * uHairStrength;
       float glowW = mask.g * uGlowEnabled;
       float breathW = mask.b;
-      float starW = mask.a;
+      float starW = mask.a * uStarsEnabled;
 
       // 1. Gentle 5.2s character breathing (pure vertical micro-lift)
       float breath = sin(uTime * 1.208) * 0.0018 * breathW;
 
       // 2. Dual-phase silky hair & ribbon flow (strictly 0 on face/hand where mask.r = 0!)
-      float phaseA = uTime * 1.15 + baseUv.x * 13.0 - baseUv.y * 5.5;
-      float phaseB = uTime * 1.85 - baseUv.x * 9.5 + baseUv.y * 8.0;
-      vec2 flow = vec2(
-        sin(phaseA) * 0.0028 + sin(phaseB) * 0.0014,
-        cos(phaseA * 0.85) * 0.0018 + sin(phaseB * 0.7) * 0.0009
-      );
+      vec2 flow = vec2(0.0);
+      if (hairW > 0.0001) {
+        float phaseA = uTime * 1.15 + baseUv.x * 13.0 - baseUv.y * 5.5;
+        float phaseB = uTime * 1.85 - baseUv.x * 9.5 + baseUv.y * 8.0;
+        flow = vec2(
+          sin(phaseA) * 0.0028 + sin(phaseB) * 0.0014,
+          cos(phaseA * 0.85) * 0.0018 + sin(phaseB * 0.7) * 0.0009
+        );
 
-      // Mouse breeze swirl pushing hair gently near pointer
-      vec2 mUv = uMouseUv;
-      if (uMirror > 0.5) mUv.x = 1.0 - mUv.x;
-      vec2 dm = baseUv - mUv;
-      float dist2 = dot(dm, dm);
-      float breeze = exp(-dist2 * 18.0) * uMouseVel * 0.008;
-      vec2 breezeVec = normalize(dm + vec2(0.0001)) * breeze;
+        // Mouse breeze swirl pushing hair gently near pointer
+        if (uMouseVel > 0.0001) {
+          vec2 mUv = uMouseUv;
+          if (uMirror > 0.5) mUv.x = 1.0 - mUv.x;
+          vec2 dm = baseUv - mUv;
+          float dist2 = dot(dm, dm);
+          float breeze = exp(-dist2 * 18.0) * uMouseVel * 0.008;
+          flow += dm * inversesqrt(max(dist2, 0.00000001)) * breeze;
+        }
+      }
 
-      vec2 finalUv = clamp(baseUv + vec2(0.0, breath) + (flow + breezeVec) * hairW, 0.001, 0.999);
+      vec2 finalUv = clamp(baseUv + vec2(0.0, breath) + flow * hairW, 0.001, 0.999);
       vec3 col = texture2D(uBase, finalUv).rgb;
 
       // 3. Natural physiological blinking (iris-centered lossless RGBA patch, zero ghosting!)
@@ -351,12 +360,24 @@
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (location.protocol !== 'file:') img.crossOrigin = 'anonymous';
     img.onload = () => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      } catch (err) {
+        // Local browser previews can block file-based WebGL textures.
+        glReady = false;
+        body.dataset.glReady = 'off';
+        if (state.motionMode === 'realtime') {
+          state.motionMode = 'static';
+          finishIntroImmediate();
+          applyUIState();
+        }
+        return;
+      }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       const wrap = clampEdge ? gl.CLAMP_TO_EDGE : gl.CLAMP_TO_EDGE;
@@ -409,7 +430,7 @@
       for (const name of [
         'uBase', 'uMask', 'uBlinkTex', 'uRes', 'uImgRes', 'uTime',
         'uMirror', 'uFitContain', 'uZoom', 'uCamCenter', 'uParallax',
-        'uMouseUv', 'uMouseVel', 'uHairStrength', 'uGlowEnabled',
+        'uMouseUv', 'uMouseVel', 'uHairStrength', 'uGlowEnabled', 'uStarsEnabled',
         'uAudioEnergy', 'uBlink', 'uEyeBounds', 'uIntroDim'
       ]) {
         glUni[name] = gl.getUniformLocation(glProg, name);
@@ -421,7 +442,7 @@
       gl.uniform2f(glUni.uImgRes, 1920.0, 1080.0);
 
       // Load exact metadata if available
-      fetch('assets/eye_patch_meta.json').then(r => r.json()).then(m => {
+      if (location.protocol !== 'file:') fetch('assets/eye_patch_meta.json').then(r => r.json()).then(m => {
         if (m && typeof m.u0 === 'number') eyePatchBounds = m;
       }).catch(() => {});
 
@@ -466,8 +487,8 @@
   function resizeAll() {
     vw = window.innerWidth;
     vh = window.innerHeight;
-    // WebGL scale: crisp 1.0 in ultra, 0.75 in balanced for massive GPU savings!
-    const glScale = state.qualityMode === 'balanced' ? 0.75 : Math.min(window.devicePixelRatio || 1, 1.0);
+    // Cap the base layer at its 4K source pixel budget on HiDPI screens.
+    const glScale = state.qualityMode === 'balanced' ? 0.75 : Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3840 * 2160 / Math.max(1, vw * vh))));
     if (gl && glCanvas) {
       glCanvas.width = Math.max(2, Math.round(vw * glScale));
       glCanvas.height = Math.max(2, Math.round(vh * glScale));
@@ -478,6 +499,12 @@
     ovCanvas.width = Math.max(2, Math.round(vw * ovDpr));
     ovCanvas.height = Math.max(2, Math.round(vh * ovDpr));
     ovCtx.setTransform(ovDpr, 0, 0, ovDpr, 0, 0);
+    if (miniCtx) {
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      miniCanvas.width = Math.round(240 * ratio);
+      miniCanvas.height = Math.round(20 * ratio);
+      miniCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
     rebuildCachedGradients();
   }
 
@@ -616,7 +643,7 @@
 
   // ---------- Render Single WebGL Frame ----------
   function renderWebGLFrame(tSec) {
-    if (!glReady || !glTexturesReady || state.motionMode !== 'realtime') return;
+    if (!glReady || !glTexturesReady || state.motionMode !== 'realtime' || state.qualityMode === 'eco') return;
 
     const baseZoom = clamp(state.zoomScale, 100, 135) / 100;
     let camZoom = baseZoom;
@@ -645,6 +672,7 @@
     gl.uniform2f(glUni.uMouseUv, mouseUvX, mouseUvY);
     gl.uniform1f(glUni.uMouseVel, mouseVelSmooth);
     gl.uniform1f(glUni.uHairStrength, state.qualityMode === 'eco' ? 0.0 : (clamp(state.fxHairFlow, 0, 160) / 100));
+    gl.uniform1f(glUni.uStarsEnabled, state.fxStars ? 1.0 : 0.0);
     gl.uniform1f(glUni.uGlowEnabled, state.fxMoonGlow ? 1.0 : 0.0);
     gl.uniform1f(glUni.uAudioEnergy, audioEnergy);
     gl.uniform1f(glUni.uBlink, curBlink);
@@ -806,8 +834,12 @@
 
   // ---------- Single Merged Overlay Renderer (Zero per-frame createLinearGradient!) ----------
   function renderOverlay(dt) {
-    ovCtx.clearRect(0, 0, vw, vh);
-    if (miniCtx) miniCtx.clearRect(0, 0, 240, 20);
+    const drawOverlay = state.fxStars || (state.mouseTrail && state.qualityMode === 'ultra' && trail.length) ||
+      ripples.length || (state.audioBarEnabled && audioEnergy >= 0.008);
+    if (overlayDirty) ovCtx.clearRect(0, 0, vw, vh);
+    if (miniDirty && miniCtx) miniCtx.clearRect(0, 0, 240, 20);
+    overlayDirty = !!drawOverlay;
+    miniDirty = false;
     if (state.qualityMode === 'eco') return;
 
     if (cachedColorKey !== state.audioBarColor) rebuildCachedGradients();
@@ -816,6 +848,7 @@
 
     // 1. Mini bar inside glass panel
     if (state.audioWidgetBar && state.panelVisible && miniCtx && (hasLiveAudio || audioEnergy > 0.015)) {
+      miniDirty = true;
       const bars = 28, mw = 240, mh = 20, step = mw / bars, bw = Math.max(2, step * 0.48);
       miniCtx.fillStyle = `rgba(${rgb}, 0.78)`;
       for (let i = 0; i < bars; i++) {
@@ -825,6 +858,7 @@
       }
     }
 
+    if (!drawOverlay) return;
     // 2. Ambient floating stars & 4-pt starlight
     if (state.fxStars) {
       const cnt = isBal ? 20 : stars.length;
@@ -832,7 +866,7 @@
       const py = (state.mouseParallax ? curMy : 0) * 6;
       for (let i = 0; i < cnt; i++) {
         const st = stars[i];
-        st.x += st.vx; st.y += st.vy; st.phase += st.pspeed;
+        st.x += st.vx * dt * 60; st.y += st.vy * dt * 60; st.phase += st.pspeed * dt * 60;
         if (st.y < -18) { st.y = vh + 18; st.x = Math.random() * vw; }
         if (st.x < -18) st.x = vw + 18;
         if (st.x > vw + 18) st.x = -18;
@@ -997,7 +1031,7 @@
       requestAnimationFrame(flushGlint);
     }
 
-    if (state.mouseTrail && state.qualityMode === 'ultra' && !introActive && Math.random() < 0.5) {
+    if (state.motionMode !== 'static' && state.mouseTrail && state.qualityMode === 'ultra' && !introActive && Math.random() < 0.5) {
       trail.push({
         x: ev.clientX, y: ev.clientY,
         vx: (Math.random() - 0.5) * 0.8, vy: -0.35 - Math.random() * 0.5,
@@ -1009,7 +1043,7 @@
 
   window.addEventListener('pointerdown', (ev) => {
     if (ev.target.closest('button, input, .liquid-dock, .cal-btn')) return;
-    if (state.mouseRipples && state.qualityMode !== 'eco') {
+    if (state.motionMode !== 'static' && state.mouseRipples && state.qualityMode !== 'eco') {
       ripples.push({ x: ev.clientX, y: ev.clientY, r: 8, maxR: 112, life: 1 });
       if (ripples.length > 5) ripples.shift();
     }
@@ -1037,7 +1071,19 @@
 
   function applyUIState() {
     body.dataset.quality = state.qualityMode;
-    body.dataset.motion = state.motionMode;
+    const still = state.motionMode === 'static' || state.qualityMode === 'eco';
+    body.dataset.motion = still ? 'static' : state.motionMode;
+    if (still) {
+      finishIntroImmediate();
+      if (overlayDirty) ovCtx.clearRect(0, 0, vw, vh);
+      if (miniDirty && miniCtx) miniCtx.clearRect(0, 0, 240, 20);
+      overlayDirty = miniDirty = false;
+      trail.length = ripples.length = 0;
+    } else if (state.motionMode === 'realtime' && !glAttempted) {
+      glAttempted = true;
+      initWebGL();
+    }
+    scheduleTick();
     body.dataset.glass = state.glassStyle;
     body.dataset.dock = state.dockMode;
     body.dataset.mirror = state.mirrorFlip ? 'on' : 'off';
@@ -1075,7 +1121,7 @@
     if (rowVideoAudio) rowVideoAudio.classList.toggle('hidden', state.motionMode !== 'video');
 
     // Sync video lifecycle strictly on demand
-    if (state.motionMode === 'video') mountLiteVideo();
+    if (!still && state.motionMode === 'video') mountLiteVideo();
     else unloadLiteVideo();
 
     // Sync Dock buttons & Drawer controls
@@ -1172,7 +1218,8 @@
 
   window.addEventListener('resize', () => { resizeAll(); initStars(); }, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (videoLite && state.motionMode === 'video') {
+    scheduleTick();
+    if (videoLite && state.motionMode === 'video' && state.qualityMode !== 'eco') {
       if (document.hidden || state.paused) videoLite.pause();
       else videoLite.play().catch(() => {});
     }
@@ -1182,15 +1229,23 @@
   const bootMs = performance.now();
   let lastTs = 0, fpsAcc = 0, fpsN = 0, fpsLast = 0;
 
+  let frame = 0, nextTs = 0, glAttempted = false, overlayDirty = false, miniDirty = false;
+  function scheduleTick() {
+    if (!frame && !document.hidden && !state.paused && state.motionMode !== 'static' && state.qualityMode !== 'eco')
+      frame = requestAnimationFrame(tick);
+  }
   function tick(ts) {
-    requestAnimationFrame(tick);
+    frame = 0;
+    scheduleTick();
     if (state.paused || document.hidden) return;
 
-    // Static or eco mode: true zero continuous GPU/CPU draw!
+    // No continuous canvas draws in static or eco mode.
     if (state.motionMode === 'static' || state.qualityMode === 'eco') return;
 
     const targetFps = Math.min(state.fpsLimit || 60, state.qualityMode === 'balanced' ? 30 : 60);
-    if (lastTs && ts - lastTs < 1000 / targetFps) return;
+    const interval = 1000 / targetFps;
+    if (ts + 0.5 < nextTs) return;
+    nextTs = (ts - nextTs >= interval ? ts : nextTs) + interval;
     const dt = lastTs ? clamp((ts - lastTs) / 1000, 0.008, 0.1) : 1 / 60;
     lastTs = ts;
 
@@ -1313,8 +1368,9 @@
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
-      if (videoLite && state.motionMode === 'video') {
-        if (state.paused) videoLite.pause(); else videoLite.play().catch(() => {});
+      scheduleTick();
+      if (videoLite && state.motionMode === 'video' && state.qualityMode !== 'eco') {
+        if (state.paused || document.hidden) videoLite.pause(); else videoLite.play().catch(() => {});
       }
     }
   };
@@ -1363,10 +1419,6 @@
   if (qs.get('quality')) state.qualityMode = qs.get('quality');
 
   // Boot!
-  const glOk = initWebGL();
-  if (!glOk && state.motionMode === 'realtime') {
-    state.motionMode = 'static';
-  }
   resizeAll();
   initStars();
   renderCalendar();
@@ -1381,5 +1433,4 @@
   }
 
   applyUIState();
-  requestAnimationFrame(tick);
 })();

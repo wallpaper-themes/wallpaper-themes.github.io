@@ -97,7 +97,7 @@ a:focus-visible,
   opacity: 0;
   visibility: hidden;
   transition: opacity 1.35s var(--ease-fade), visibility 1.35s linear;
-  will-change: opacity;
+
 }
 
 .slide.is-active {
@@ -119,7 +119,7 @@ a:focus-visible,
   object-position: center center;
   transform: scale(1.02);
   transform-origin: center center;
-  will-change: transform;
+
   display: block;
 }
 
@@ -130,29 +130,31 @@ a:focus-visible,
 .slide.kb-run[data-kb="3"] img { animation: kb-zoom-in-right var(--kb-duration) linear forwards; }
 .slide.kb-run[data-kb="4"] img { animation: kb-zoom-out-center var(--kb-duration) linear forwards; }
 
+.mode-reel .slide.kb-run img,
+.suspended .slide.kb-run img,
 .is-paused .slide.kb-run img {
   animation-play-state: paused;
 }
 
 @keyframes kb-zoom-in-left {
-  0%   { transform: scale(1.01) translate3d(0.8%, 0.4%, 0); }
-  100% { transform: scale(1.085) translate3d(-1.4%, -0.8%, 0); }
+  0%   { transform: scale(1.025) translate3d(0.8%, 0.4%, 0); }
+  100% { transform: scale(1.055) translate3d(-1.4%, -0.8%, 0); }
 }
 @keyframes kb-zoom-out-right {
-  0%   { transform: scale(1.085) translate3d(-1.2%, 0.5%, 0); }
-  100% { transform: scale(1.01) translate3d(1.0%, -0.4%, 0); }
+  0%   { transform: scale(1.055) translate3d(-1.2%, 0.5%, 0); }
+  100% { transform: scale(1.025) translate3d(1.0%, -0.4%, 0); }
 }
 @keyframes kb-zoom-in-up {
-  0%   { transform: scale(1.015) translate3d(0%, 1.2%, 0); }
-  100% { transform: scale(1.08) translate3d(-0.6%, -1.2%, 0); }
+  0%   { transform: scale(1.03) translate3d(0%, 1.2%, 0); }
+  100% { transform: scale(1.05) translate3d(-0.6%, -1.2%, 0); }
 }
 @keyframes kb-zoom-in-right {
-  0%   { transform: scale(1.01) translate3d(-1.0%, -0.4%, 0); }
-  100% { transform: scale(1.085) translate3d(1.2%, 0.7%, 0); }
+  0%   { transform: scale(1.025) translate3d(-1.0%, -0.4%, 0); }
+  100% { transform: scale(1.055) translate3d(1.2%, 0.7%, 0); }
 }
 @keyframes kb-zoom-out-center {
-  0%   { transform: scale(1.08) translate3d(0.5%, -0.6%, 0); }
-  100% { transform: scale(1.01) translate3d(-0.5%, 0.4%, 0); }
+  0%   { transform: scale(1.05) translate3d(0.5%, -0.6%, 0); }
+  100% { transform: scale(1.025) translate3d(-0.5%, 0.4%, 0); }
 }
 
 /* ── Panoramic Horizontal Reel Mode ── */
@@ -661,7 +663,8 @@ a:focus-visible,
 
 .progress-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
   background: linear-gradient(90deg, rgba(216, 196, 154, 0.45), var(--gold-frost), #f7eed6);
   box-shadow: 0 0 10px rgba(216, 196, 154, 0.6);
   transform-origin: left center;

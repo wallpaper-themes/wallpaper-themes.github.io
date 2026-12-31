@@ -945,3 +945,5 @@ body[data-chapter-fx="on"][data-chapter="2"] .rig-ambient {
   border-color: rgba(246, 220, 168, 0.5);
   transform: translateY(-1px);
 }
+body.suspended .lore-ext-dot.playing,
+body[data-quality="eco"] .lore-ext-dot.playing { animation-play-state: paused; }

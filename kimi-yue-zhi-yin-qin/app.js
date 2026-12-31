@@ -288,7 +288,9 @@
   };
 
   let rafId = null;
-  let lastFrameTs = 0;
+  let lastFrameTs = 0, nextFrameTs = 0, lastGradientTs = 0;
+  let fxDirty = false, spectrumIdle = false;
+  let spectrumWidth = 1, spectrumHeight = 1;
   let lastAudioDrawTs = 0;
   let clockTimer = null;
   let loreTimer = null;
@@ -569,7 +571,7 @@
     root.style.setProperty('--focus-y', `${clamp(state.focusY, 0, 100)}%`);
 
     const pFactor = clamp(state.mouseParallaxStrength, 0, 200) / 100;
-    const extraScale = state.qualityMode === 'ultra' && state.ultraParallax && pFactor > 0 ? 1 + 0.025 * Math.min(pFactor, 1.4) : 1;
+    const extraScale = state.qualityMode === 'ultra' && state.ultraParallax && pFactor > 0 ? 1 + Math.max((20 * pFactor + 1) / Math.max(1, innerWidth), (14 * pFactor + 1) / Math.max(1, innerHeight)) : 1;
     computedZoomScale = (clamp(state.zoomScale, 100, 135) / 100) * extraScale;
     computedWidgetScale = clamp(state.widgetScale, 50, 160) / 100;
     computedWidgetZPx = clamp(state.widgetZ, -100, 100) * 2.2;
@@ -839,6 +841,7 @@
     const playPromise = video.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
+        if (state.paused || document.hidden || state.motionMode === 'static') return;
         if (!video.muted) {
           video.muted = true;
           video.play().catch(() => {});
@@ -969,17 +972,23 @@
   function resizeCanvases() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    fxCanvas.width = Math.max(1, w);
-    fxCanvas.height = Math.max(1, h);
+    if (fxCanvas.width !== w) fxCanvas.width = Math.max(1, w);
+    if (fxCanvas.height !== h) fxCanvas.height = Math.max(1, h);
     fxCtx.setTransform(1, 0, 0, 1, 0, 0);
 
     if (audioCanvas && audioCtx) {
       const rect = audioCanvas.getBoundingClientRect();
       const aw = Math.max(200, Math.round(rect.width || 268));
       const ah = Math.max(28, Math.round(rect.height || 38));
-      audioCanvas.width = aw;
-      audioCanvas.height = ah;
-      audioCtx.setTransform(1, 0, 0, 1, 0, 0);
+      // Only the small spectrum needs native high-DPI strokes.
+      const dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+      spectrumWidth = aw;
+      spectrumHeight = ah;
+      const pw = Math.round(aw * dpr), ph = Math.round(ah * dpr);
+      if (audioCanvas.width !== pw) audioCanvas.width = pw;
+      if (audioCanvas.height !== ph) audioCanvas.height = ph;
+      audioCtx.setTransform(pw / aw, 0, 0, ph / ah, 0, 0);
+      spectrumIdle = false;
     }
   }
 
@@ -1052,7 +1061,11 @@
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    if (state.qualityMode !== 'ultra') {
+      fxCanvas.width = fxCanvas.height = 1;
+      if (audioCanvas) audioCanvas.width = audioCanvas.height = 1;
+    } else if (fxDirty) fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    fxDirty = false;
     if (audioCtx && audioCanvas) {
       audioCtx.clearRect(0, 0, audioCanvas.width, audioCanvas.height);
     }
@@ -1065,6 +1078,8 @@
   }
 
   function syncFxLoop() {
+    if (!state.mouseTrailEnabled) trailPoints.length = 0;
+    if (!state.mouseClickRipple) ripples.length = 0;
     if (!shouldRunFxLoop()) {
       stopFxLoop();
       return;
@@ -1073,7 +1088,7 @@
     resizeCanvases();
     if (particles.length === 0) createParticles();
     if (rafId === null) {
-      lastFrameTs = 0;
+      lastFrameTs = nextFrameTs = 0;
       lastAudioDrawTs = 0;
       rafId = requestAnimationFrame(tickFx);
     }
@@ -1085,14 +1100,20 @@
     const minInterval = isActiveAudio ? 42 : 100;
     if (ts - lastAudioDrawTs < minInterval) return;
     lastAudioDrawTs = ts;
+    if (hasExternalAudio && spectrumIdle) return;
 
     if (!hasExternalAudio && state.demoAudioEnabled) {
       sampleDemoSpectrum(ts);
     }
 
-    const w = audioCanvas.width || 268;
-    const h = audioCanvas.height || 38;
+    const w = spectrumWidth, h = spectrumHeight;
     audioCtx.clearRect(0, 0, w, h);
+    if (hasExternalAudio && rawSpectrum.every(v => v === 0) &&
+        smoothSpectrum.every(v => v < 0.001) && peakDots.every(v => v < 0.001)) {
+      smoothSpectrum.fill(0);
+      peakDots.fill(0);
+      spectrumIdle = true;
+    }
 
     const t = ts * 0.0018;
     let sum = 0;
@@ -1190,10 +1211,13 @@
     const mouseActive = ts - lastMouseTs < 1000 || trailPoints.length > 0 || ripples.length > 0;
     const capFps = Math.min(state.fpsLimit || 60, (mouseActive || state.demoAudioEnabled) ? 30 : 18);
     const minDelta = 1000 / Math.max(10, capFps);
-    if (ts - lastFrameTs < minDelta) return;
+    if (ts + 0.5 < nextFrameTs) return;
+    nextFrameTs = (ts - nextFrameTs >= minDelta ? ts : nextFrameTs) + minDelta;
+    const step = lastFrameTs ? clamp((ts - lastFrameTs) * 0.018, 0, 2.5) : 1;
     lastFrameTs = ts;
 
-    if (isGradientMode()) {
+    if (isGradientMode() && ts - lastGradientTs >= 100) {
+      lastGradientTs = ts;
       updateAtmosphere(new Date());
     }
 
@@ -1231,7 +1255,10 @@
     // 3. 全屏 FX Canvas 绘制（零 shadowBlur，全 sprites drawImage）
     const w = fxCanvas.width;
     const h = fxCanvas.height;
-    fxCtx.clearRect(0, 0, w, h);
+    const drawFx = state.ultraParticles || (state.kimiElementsEnabled && state.kimiConstellationEnabled)
+      || trailPoints.length > 0 || ripples.length > 0;
+    if (fxDirty) fxCtx.clearRect(0, 0, w, h);
+    fxDirty = drawFx;
 
     if (state.kimiElementsEnabled && state.kimiConstellationEnabled) {
       const kAlpha = clamp(state.kimiElementsOpacity, 20, 100) / 100;
@@ -1259,9 +1286,9 @@
       fxCtx.textBaseline = 'middle';
       for (let i = 0; i < glyphs.length; i++) {
         const g = glyphs[i];
-        g.x += g.vx;
-        g.y += g.vy;
-        g.phase += g.speed;
+        g.x += g.vx * step;
+        g.y += g.vy * step;
+        g.phase += g.speed * step;
         if (g.y < reg.minY * h - 18) {
           g.y = reg.maxY * h + 10;
           g.x = (reg.minX + Math.random() * (reg.maxX - reg.minX)) * w;
@@ -1280,9 +1307,9 @@
       const boost = 1 + audioEnergy * 0.55;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.phase += p.speed;
+        p.x += p.vx * step;
+        p.y += p.vy * step;
+        p.phase += p.speed * step;
         if (p.y < -12) { p.y = h + 12; p.x = Math.random() * w; }
         if (p.x < -12) p.x = w + 12;
         if (p.x > w + 12) p.x = -12;
@@ -1336,8 +1363,8 @@
 
       for (let i = trailPoints.length - 1; i >= 0; i--) {
         const p = trailPoints[i];
-        p.x += p.vx;
-        p.y += p.vy;
+        p.x += p.vx * step;
+        p.y += p.vy * step;
         p.life -= state.mouseTrailStyle === 'ribbon' ? 0.068 : 0.048;
         if (p.life <= 0) trailPoints.splice(i, 1);
       }
@@ -1436,6 +1463,7 @@
   }, { passive: true });
 
   window.addEventListener('resize', () => {
+    applyLayoutVars();
     if (shouldRunFxLoop()) {
       resizeCanvases();
       createParticles();
@@ -1702,15 +1730,16 @@
         audioEnergy = 0;
         return;
       }
-      if (!Array.isArray(audioArray) || audioArray.length === 0) return;
+      if (!audioArray || !audioArray.length || document.hidden) return;
       hasExternalAudio = true;
       const half = Math.floor(audioArray.length / 2) || audioArray.length;
       let sum = 0;
       for (let i = 0; i < SPEC_BARS; i++) {
         const idx = Math.min(half - 1, Math.floor((i / SPEC_BARS) * Math.min(half, 48)));
         const l = audioArray[idx] || 0;
-        const r = audioArray[idx + half] || l;
+        const r = audioArray[idx + half] ?? l;
         const v = clamp((l + r) * 0.5, 0, 1);
+        if (v > 0) spectrumIdle = false;
         rawSpectrum[i] = v;
         if (i < 12) sum += v;
       }

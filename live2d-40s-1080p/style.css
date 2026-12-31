@@ -486,3 +486,17 @@ body {
     animation: none;
   }
 }
+
+.fixed .artwork-wrap {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: auto;
+  transform-style: flat;
+}
+.engine .artwork { filter: none; }
+.engine .archive-badge, .engine .nav-back, .engine .control-shell,
+.engine .artwork-shimmer, .engine .stage-vignette, .playing #artwork { display: none; }
+.loop { position: absolute; inset: 0; visibility: hidden; }
+.playing .loop { visibility: visible; }
+.paused * { animation-play-state: paused !important; }

@@ -196,6 +196,7 @@ body[data-source="video"] .bg-moonriver-eclipse,
 body[data-source="video"] .head-occluder-st,
 body[data-source="video"] .head-occluder-mr,
 body[data-source="video"] .hand-overlay,
+body[data-source="video"] #mr-gl-canvas,
 body[data-source="video"] #back-canvas {
   opacity: 0 !important;
   visibility: hidden;

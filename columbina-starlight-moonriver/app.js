@@ -262,11 +262,44 @@
     if (mrGlCanvas.width !== glW || mrGlCanvas.height !== glH) { mrGlCanvas.width = glW; mrGlCanvas.height = glH; }
     if (gl) gl.viewport(0, 0, mrGlCanvas.width, mrGlCanvas.height);
 
-    const vzDpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'balanced' ? 1.0 : 1.25);
-    const vzW = Math.max(1, Math.min(Math.round(vw * vzDpr), 1920));
-    const vzH = Math.max(1, Math.min(Math.round(vh * vzDpr), 1080));
-    if (vizCanvas.width !== vzW || vizCanvas.height !== vzH) { vizCanvas.width = vzW; vizCanvas.height = vzH; }
-    vizCtx.setTransform(vzW / Math.max(1, vw), 0, 0, vzH / Math.max(1, vh), 0, 0);
+    if (miniCtx) {
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round(210 * ratio), h = Math.round(22 * ratio);
+      if (miniCanvas.width !== w || miniCanvas.height !== h) {
+        miniCanvas.width = w; miniCanvas.height = h;
+        miniCtx.setTransform(w / 210, 0, 0, h / 22, 0, 0);
+      }
+    }
+    resizeSpectrum();
+  }
+
+  function resizeSpectrum() {
+    const enabled = state.audioBarEnabled && state.audioReactEnabled && state.qualityMode !== 'eco';
+    vizCanvas.style.display = enabled ? '' : 'none';
+    if (!enabled) {
+      if (vizCanvas.width !== 1 || vizCanvas.height !== 1) vizCanvas.width = vizCanvas.height = 1;
+      return;
+    }
+    // Crop the backing store to the lunar halo, retaining the original viewport coordinates.
+    const halo = state.audioBarStyle === 'halo_dense' || state.audioBarStyle === 'halo_ring';
+    let x = 0, y = 0, w = vw, h = vh;
+    if (halo) {
+      const mr = activeCanvasId === 'moonriver_art';
+      const cx = rigOffX + rigW * (mr ? ANCHOR.mrMoonX : ANCHOR.stMoonX);
+      const cy = rigOffY + rigH * (mr ? ANCHOR.mrMoonY : ANCHOR.stMoonY);
+      const r = rigH * (mr ? ANCHOR.mrMoonRH : ANCHOR.stMoonRH);
+      const pad = r * (1.56 + 1.1 * 0.32) * clamp(state.audioBarScale, 50, 160) / 100 + 8;
+      x = Math.max(0, Math.floor(cx - pad)); y = Math.max(0, Math.floor(cy - pad));
+      w = Math.max(1, Math.min(vw, Math.ceil(cx + pad)) - x);
+      h = Math.max(1, Math.min(vh, Math.ceil(cy + pad)) - y);
+    }
+    Object.assign(vizCanvas.style, {left:x+'px', top:y+'px', width:w+'px', height:h+'px'});
+    const dpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'balanced' ? 1 : halo ? 2 : 1.25);
+    const pw = Math.max(1, Math.min(Math.round(w * dpr), 1920));
+    const ph = Math.max(1, Math.min(Math.round(h * dpr), halo ? 1920 : 1080));
+    if (vizCanvas.width !== pw || vizCanvas.height !== ph) { vizCanvas.width = pw; vizCanvas.height = ph; }
+    const sx = pw / Math.max(w, 1), sy = ph / Math.max(h, 1);
+    vizCtx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
   }
   window.addEventListener('resize', resizeStage);
 
@@ -468,7 +501,7 @@
 
   let glInitialized = false;
   function initMoonriverWebGL() {
-    if (glInitialized) return;
+    if (glInitialized || state.renderSource === 'video' || state.qualityMode === 'eco') return;
     glInitialized = true;
     try {
       gl = mrGlCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: q.has('capture') });
@@ -509,7 +542,8 @@
   let mrLoaded = false;
   let videoAttached = false;
   function ensureMoonriverAssets() {
-    if (mrLoaded) return;
+    if (state.renderSource === 'video') return;
+    if (mrLoaded) { if (state.riverMotion === 'dynamic') initMoonriverWebGL(); return; }
     mrLoaded = true;
     bgMoonriver.src = bgMoonriver.dataset.src;
     bgMoonriverEclipse.src = bgMoonriverEclipse.dataset.src;
@@ -744,7 +778,14 @@
   moonTexImg.onload = () => {
     const tmp = document.createElement('canvas'); tmp.width = albedoW; tmp.height = albedoH;
     const tg = tmp.getContext('2d'); tg.drawImage(moonTexImg, 0, 0, albedoW, albedoH);
-    const px = tg.getImageData(0, 0, albedoW, albedoH).data;
+    let px;
+    try {
+      px = tg.getImageData(0, 0, albedoW, albedoH).data;
+    } catch (err) {
+      // Some file:// hosts prevent canvas readback. Keep the prebuilt moon sprites.
+      if (err.name === 'SecurityError') return;
+      throw err;
+    }
     albedoBuf = new Uint8Array(albedoW * albedoH);
     for (let i = 0; i < albedoW * albedoH; i++) albedoBuf[i] = px[i * 4];
     rebuildAllPlanetSprites(albedoBuf, albedoW, albedoH);
@@ -982,7 +1023,7 @@
     refreshColorCache(blend);
 
     if (targetCanvas !== prevCanvasId) {
-      prevCanvasId = targetCanvas; body.dataset.canvas = targetCanvas;
+      prevCanvasId = targetCanvas; body.dataset.canvas = targetCanvas; resizeSpectrum();
       if (targetCanvas === 'moonriver_art') ensureMoonriverAssets();
       canvasBadgeName.textContent = targetCanvas === 'moonriver_art' ? '望月星河' : '星丝揽月';
       syncDockState();
@@ -998,7 +1039,7 @@
       moonNeedsRedraw = true;
     }
     // 静态 fallback img 与望月星河羽翼遮罩同步平滑透明度（脸部与眼睛已从遮罩修剪，全程自然微睁）
-    bgMoonriverEclipse.style.opacity = eclipseProgress.toFixed(3);
+    bgMoonriverEclipse.style.opacity = targetCanvas === 'moonriver_art' ? eclipseProgress.toFixed(3) : '0';
     headOccMr.style.opacity = targetCanvas === 'moonriver_art' ? (1 - eclipseProgress * 0.85).toFixed(3) : '';
   }
 
@@ -1299,7 +1340,7 @@
         miniCtx.fillRect(i * step + 1, 22 - h, step * 0.54, h);
       }
     }
-    if (!needMain) { vizCtx.clearRect(0, 0, vw, vh); return; }
+    if (!needMain) return;
     vizCtx.clearRect(0, 0, vw, vh);
     const alpha = clamp(state.audioBarOpacity, 10, 100) / 100, scale = clamp(state.audioBarScale, 50, 160) / 100;
     const style = state.audioBarStyle, isMR = activeCanvasId === 'moonriver_art';
@@ -1480,18 +1521,18 @@
   });
 
   // ---------- 属性与 UI ----------
-  let rafActive = false;
+  let rafActive = false, nextFrameMs = 0;
   function ensureLoopRunning() {
     if (!rafActive && !state.paused && !document.hidden) {
-      rafActive = true; lastFrameMs = performance.now(); requestAnimationFrame(loop);
+      rafActive = true; nextFrameMs = 0; lastFrameMs = performance.now(); requestAnimationFrame(loop);
     }
   }
   function applyPropsToDOM() {
     body.dataset.quality = state.qualityMode; body.dataset.source = state.renderSource;
-    body.dataset.river = state.riverMotion; body.dataset.planets = state.planetMotion; body.dataset.backdrop = state.widgetBackdrop;
+    body.dataset.river = state.qualityMode === 'eco' ? 'static' : state.riverMotion; body.dataset.planets = state.planetMotion; body.dataset.backdrop = state.widgetBackdrop;
     if (state.renderSource === 'video') { ensureVideoAttached(); bgVideo.classList.remove('hidden'); if (!state.paused && !document.hidden) bgVideo.play().catch(() => {}); }
     else { bgVideo.classList.add('hidden'); bgVideo.pause(); }
-    if (state.riverMotion === 'dynamic' && activeCanvasId === 'moonriver_art') initMoonriverWebGL();
+    if (activeCanvasId === 'moonriver_art') ensureMoonriverAssets();
 
     root.style.setProperty('--veil-alpha', (clamp(state.veilOpacity, 0, 50) / 100).toFixed(3));
     root.style.setProperty('--widget-x', `${clamp(state.widgetX, 0, 100)}%`);
@@ -1573,7 +1614,7 @@
 
   window.wallpaperPropertyListener = {
     applyGeneralProperties(props) { if (props.fps) state.fpsLimit = clamp(Number(props.fps) || 60, 15, 144); },
-    setPaused(isPaused) { state.paused = Boolean(isPaused); if (state.paused) { bgVideo.pause(); ostAudio.pause(); rafActive = false; } else { if (state.renderSource === 'video') bgVideo.play().catch(() => {}); syncOstPlayback(); ensureLoopRunning(); } },
+    setPaused(isPaused) { state.paused = Boolean(isPaused); if (state.paused) { bgVideo.pause(); ostAudio.pause(); } else { if (state.renderSource === 'video') bgVideo.play().catch(() => {}); syncOstPlayback(); ensureLoopRunning(); } },
     applyUserProperties(p) {
       if (p.canvas_mode) state.canvasMode = p.canvas_mode.value;
       if (p.canvas_art) state.canvasArt = p.canvas_art.value;
@@ -1647,9 +1688,11 @@
   function loop(nowMs) {
     if (state.paused || document.hidden || state.qualityMode === 'eco') { rafActive = false; return; }
     requestAnimationFrame(loop);
-    const targetFps = state.qualityMode === 'balanced' ? 30 : state.fpsLimit;
+    const targetFps = state.qualityMode === 'balanced' ? Math.min(30, state.fpsLimit) : state.fpsLimit;
     const elapsed = nowMs - lastFrameMs;
-    if (elapsed < 1000 / Math.max(1, targetFps) - 1.5) return;
+    const interval = 1000 / Math.max(1, targetFps);
+    if (nowMs + 0.5 < nextFrameMs) return;
+    nextFrameMs = (nowMs - nextFrameMs >= interval ? nowMs : nextFrameMs) + interval;
     const dt = clamp(elapsed / 1000, 0.004, 0.066);
     lastFrameMs = nowMs; const tSec = nowMs * 0.001;
 
@@ -1670,7 +1713,7 @@
     }
 
     // WebGL 液态丝绸流动银河单次绘制（仅受 riverMotion 控制）
-    if (activeCanvasId === 'moonriver_art' && state.riverMotion === 'dynamic' && gl && glReadyCount >= 3) {
+    if (state.renderSource !== 'video' && activeCanvasId === 'moonriver_art' && state.riverMotion === 'dynamic' && gl && glReadyCount >= 3) {
       riverFlowPhase += dt * 0.30 * (state.starRiverSpeed / 100) * (1 + audioBass * 0.35);
       gl.useProgram(glProg);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, glTexGold);
@@ -1707,14 +1750,14 @@
       } else handOverlay.style.transform = `rotate(${(Math.sin(tSec * 0.85) * 0.4).toFixed(2)}deg)`;
     }
 
-    renderBackLayer(tSec, dt);
+    if (state.renderSource !== 'video') renderBackLayer(tSec, dt);
     renderFrontLayer(tSec, dt, nowMs);
     renderVisualizers(tSec);
     cursorVX *= 0.82; cursorVY *= 0.82;
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { bgVideo.pause(); ostAudio.pause(); rafActive = false; }
+    if (document.hidden) { bgVideo.pause(); ostAudio.pause(); }
     else if (!state.paused) { if (state.renderSource === 'video') bgVideo.play().catch(() => {}); syncOstPlayback(); ensureLoopRunning(); }
   });
 
@@ -1735,5 +1778,4 @@
   applyPropsToDOM();
   updateClock();
   ensureLoopRunning();
-  setTimeout(() => { if (!state.paused) ensureMoonriverAssets(); }, 1500);
 })();

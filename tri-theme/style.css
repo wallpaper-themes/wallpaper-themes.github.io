@@ -92,7 +92,7 @@ html, body {
   top: 50%;
   width: var(--rig-w);
   height: var(--rig-h);
-  transform: translate3d(-50%, -50%, 0) scale(1.03);
+  transform: translate3d(-50%, -50%, 0);
   transform-origin: center center;
   will-change: transform;
 }
@@ -142,6 +142,8 @@ body[data-quality="eco"] .theme-video {
   animation: mikuFloat 20s ease-in-out infinite alternate;
   will-change: transform;
 }
+
+body.we-paused .miku-breathe, .theme-layer:not(.active) .miku-breathe { animation-play-state: paused; }
 
 body[data-quality="eco"] .miku-breathe {
   animation: none;

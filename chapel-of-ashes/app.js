@@ -187,7 +187,10 @@
   let rigOffY = 0;
   let dpr = 1;
 
+  let frameId = 0, silkIdle = false;
   function resizeStage() {
+    silkIdle = false;
+    scheduleFrame();
     vw = window.innerWidth;
     vh = window.innerHeight;
     if (vw / Math.max(1, vh) >= ANCHOR_ASPECT) {
@@ -203,16 +206,33 @@
     root.style.setProperty('--rig-h', `${rigH.toFixed(1)}px`);
 
     dpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'ultra' ? 2.0 : 1.0);
-    const cw = Math.max(1, Math.round(vw * dpr));
-    const ch = Math.max(1, Math.round(vh * dpr));
+    const active = state.qualityMode !== 'eco';
+    const vizOn = active && state.vizEnabled;
+    const birdsOn = active && state.doveMode !== 'off';
+    // Only allocate the silk line's visible bounds, including glow and peak amplitude.
+    const silk = state.vizStyle === 'chapel_silk_wave';
+    const scale = clamp(state.vizScale, 60, 150) / 100;
+    const y = vh * clamp(state.vizY, 70, 97) / 100;
+    const pad = 10 + vh * 0.042 * scale * 1.4;
+    const left = silk ? Math.max(0, Math.floor(vw * (0.5 - 0.29 * scale) - 10)) : 0;
+    const top = silk ? Math.max(0, Math.floor(y - pad)) : 0;
+    const width = vw - 2 * left;
+    const height = silk ? Math.min(vh, Math.ceil(y + pad)) - top : vh;
+    Object.assign(vizCanvas.style, {
+      display: vizOn ? 'block' : 'none', left: left + 'px', top: top + 'px',
+      width: width + 'px', height: height + 'px'
+    });
+    doveCanvas.style.display = birdsOn ? 'block' : 'none';
+    const cw = vizOn ? Math.max(1, Math.round(width * dpr)) : 1;
+    const ch = vizOn ? Math.max(1, Math.round(height * dpr)) : 1;
     if (vizCanvas.width !== cw || vizCanvas.height !== ch) {
       vizCanvas.width = cw;
       vizCanvas.height = ch;
     }
-    vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    vizCtx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
 
-    const rw = Math.max(1, Math.round(rigW * dpr));
-    const rh = Math.max(1, Math.round(rigH * dpr));
+    const rw = birdsOn ? Math.max(1, Math.round(rigW * dpr)) : 1;
+    const rh = birdsOn ? Math.max(1, Math.round(rigH * dpr)) : 1;
     if (doveCanvas.width !== rw || doveCanvas.height !== rh) {
       doveCanvas.width = rw;
       doveCanvas.height = rh;
@@ -398,9 +418,9 @@
   }
 
   function renderDoves(tSec, dt) {
-    doveCtx.clearRect(0, 0, rigW, rigH);
     if (state.doveMode === 'off' || state.qualityMode === 'eco') return;
 
+    doveCtx.clearRect(0, 0, rigW, rigH);
     const glowBase = clamp(state.doveGlow, 20, 120) / 100;
     const isCh2 = body.dataset.chapter === '2' && state.chapterAtmosphere;
     const showStatic = state.doveMode === 'static' || state.doveMode === 'both';
@@ -554,21 +574,22 @@
   const peaks = new Float32Array(64);
   let lastAudioMs = 0;
   let audioHasSignal = false;
-  let audioBass = 0, audioMid = 0, audioTreble = 0;
 
   if (typeof window.wallpaperRegisterAudioListener === 'function') {
     window.wallpaperRegisterAudioListener((audioArray) => {
+      if (state.paused || document.hidden || state.qualityMode === 'eco' || !state.vizEnabled) return;
       if (!audioArray || audioArray.length < 64) return;
       let energy = 0;
       for (let i = 0; i < 64; i++) {
         const l = Number(audioArray[i]) || 0;
-        const r = Number(audioArray[i + 64]) || 0;
+        const r = audioArray.length >= 128 ? Number(audioArray[i + 64]) || 0 : l;
         const v = Math.min(2.2, (l + r) * 0.5);
         rawBins[i] = v;
         energy += v;
       }
       audioHasSignal = energy > 0.015;
       lastAudioMs = performance.now();
+      if (audioHasSignal && silkIdle) wakeSpectrum();
     });
   }
 
@@ -580,7 +601,6 @@
     const atk = clamp(dt * 18, 0.05, 0.55);
     const rel = clamp(dt * 6.5, 0.02, 0.35);
 
-    let bSum = 0, mSum = 0, tSum = 0;
     for (let i = 0; i < 64; i++) {
       let target = 0;
       if (liveFresh) {
@@ -599,13 +619,7 @@
       }
       smoothBins[i] = lerp(smoothBins[i], target, target > smoothBins[i] ? atk : rel);
       peaks[i] = smoothBins[i] > peaks[i] ? smoothBins[i] : Math.max(0, peaks[i] - dt * 0.42);
-      if (i < 12) bSum += smoothBins[i];
-      else if (i < 34) mSum += smoothBins[i];
-      else tSum += smoothBins[i];
     }
-    audioBass = bSum / 12;
-    audioMid = mSum / 22;
-    audioTreble = tSum / 30;
   }
 
   function sampleFreq(u) {
@@ -642,7 +656,7 @@
       const startX = cx - totalW * 0.5;
       const segs = 128;
       const ampMax = vh * 0.042 * scale;
-      const pts = [];
+      vizCtx.beginPath();
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
         const win = Math.pow(Math.sin(u * Math.PI), 0.72);
@@ -650,25 +664,20 @@
         const f = sampleFreq(sym * 0.85);
         const rip = Math.sin(u * 26.0 - tSec * 3.1) * 0.55 + Math.sin(u * 15.0 + tSec * 2.1) * 0.45;
         const y = baseY - f * ampMax * win * rip;
-        pts.push([startX + u * totalW, y]);
+        if (i === 0) vizCtx.moveTo(startX, y);
+        else vizCtx.lineTo(startX + u * totalW, y);
       }
-      // 暗底微描边确保明亮石砖上清晰
-      vizCtx.beginPath();
-      pts.forEach(([x, y], i) => (i === 0 ? vizCtx.moveTo(x, y) : vizCtx.lineTo(x, y)));
+      // Reuse one path for contrast, glow and the fine core.
       vizCtx.strokeStyle = `rgba(22, 18, 16, ${(alpha * 0.42).toFixed(3)})`;
       vizCtx.lineWidth = 4.6;
       vizCtx.stroke();
 
       // 柔和象牙光晕
-      vizCtx.beginPath();
-      pts.forEach(([x, y], i) => (i === 0 ? vizCtx.moveTo(x, y) : vizCtx.lineTo(x, y)));
       vizCtx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.28).toFixed(3)})`;
       vizCtx.lineWidth = 5.4;
       vizCtx.stroke();
 
       // 主纤细亮线
-      vizCtx.beginPath();
-      pts.forEach(([x, y], i) => (i === 0 ? vizCtx.moveTo(x, y) : vizCtx.lineTo(x, y)));
       vizCtx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.98).toFixed(3)})`;
       vizCtx.lineWidth = 2.3;
       vizCtx.stroke();
@@ -676,8 +685,8 @@
       // 两端细微光点
       const ds = 12;
       vizCtx.globalAlpha = alpha * 0.7;
-      vizCtx.drawImage(glowDot, pts[0][0] - ds * 0.5, pts[0][1] - ds * 0.5, ds, ds);
-      vizCtx.drawImage(glowDot, pts[segs][0] - ds * 0.5, pts[segs][1] - ds * 0.5, ds, ds);
+      vizCtx.drawImage(glowDot, startX - ds * 0.5, baseY - ds * 0.5, ds, ds);
+      vizCtx.drawImage(glowDot, startX + totalW - ds * 0.5, baseY - ds * 0.5, ds, ds);
 
     } else if (style === 'twin_choir_ribbons') {
       // 2. 双声部圣歌丝带
@@ -984,7 +993,7 @@
   }
 
   function targetVolume() {
-    if (state.paused || state.musicMode === 'off' || state.userPausedBuiltin) return 0;
+    if (document.hidden || state.paused || state.musicMode === 'off' || state.userPausedBuiltin) return 0;
     if (state.mediaSourceMode === 'external_only') return 0;
     const extPlayingNow = getEffectiveExternalMedia().playbackState === 1;
     if (state.musicAutoDuck && extPlayingNow && !state.simExternal) return 0;
@@ -993,6 +1002,12 @@
 
   function fadeVolumeTo(target, durationMs = 420) {
     if (fadeTimer) clearInterval(fadeTimer);
+    fadeTimer = null;
+    if (state.paused || document.hidden || (target === 0 && audio.paused)) {
+      audio.pause();
+      audio.volume = 0;
+      return;
+    }
     const startVol = audio.volume;
     const steps = Math.max(1, Math.round(durationMs / 25));
     let step = 0;
@@ -1107,6 +1122,7 @@
   }
 
   function syncMusicPlayback() {
+    if (state.paused || document.hidden) return;
     if (state.musicMode === 'off') {
       fadeVolumeTo(0, 320);
       return;
@@ -1403,13 +1419,13 @@
     syncMusicPlayback();
     syncDockUI();
   });
-  quickViz.addEventListener('click', () => { state.vizEnabled = !state.vizEnabled; syncDockUI(); });
+  quickViz.addEventListener('click', () => { state.vizEnabled = !state.vizEnabled; resizeStage(); syncDockUI(); });
   quickTitle.addEventListener('click', () => { state.trackTitleEnabled = !state.trackTitleEnabled; updateTrackTitleUI(true); syncDockUI(); });
   quickLore.addEventListener('click', () => { state.loreEnabled = !state.loreEnabled; updateLoreUI(true); syncDockUI(); });
   quickDove.addEventListener('click', () => {
     const order = ['dynamic', 'static', 'both', 'off'];
     state.doveMode = order[(order.indexOf(state.doveMode) + 1) % order.length];
-    syncDockUI();
+    resizeStage(); syncDockUI();
   });
   if (quickMedia) {
     quickMedia.addEventListener('click', () => {
@@ -1498,20 +1514,29 @@
     });
   }
 
+  function syncSuspension() {
+    const suspended = state.paused || document.hidden;
+    body.classList.toggle('suspended', suspended);
+    if (suspended) {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      audioHasSignal = false;
+      bgVideo.pause();
+      fadeVolumeTo(0);
+    } else {
+      lastFrameMs = performance.now();
+      nextFrameMs = 0;
+      applySettings();
+    }
+  }
+
   window.wallpaperPropertyListener = {
     applyGeneralProperties(props) {
       if (props.fps) state.fpsLimit = clamp(Number(props.fps) || 60, 15, 144);
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
-      if (state.paused) {
-        bgVideo.pause();
-        audio.pause();
-      } else {
-        applySettings();
-        lastFrameMs = performance.now();
-        requestAnimationFrame(loop);
-      }
+      syncSuspension();
     },
     applyUserProperties(p) {
       if (p.quality_mode) state.qualityMode = p.quality_mode.value;
@@ -1558,33 +1583,41 @@
     }
   };
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      bgVideo.pause();
-      audio.pause();
-    } else if (!state.paused) {
-      applySettings();
-      lastFrameMs = performance.now();
-      requestAnimationFrame(loop);
-    }
-  });
+  document.addEventListener('visibilitychange', syncSuspension);
 
-  let lastFrameMs = performance.now();
+  let lastFrameMs = performance.now(), nextFrameMs = 0;
+  function wakeSpectrum() {
+    silkIdle = false;
+    scheduleFrame();
+  }
+  audio.addEventListener('playing', wakeSpectrum);
+  function scheduleFrame() {
+    if (!frameId && !state.paused && !document.hidden && state.qualityMode !== 'eco' &&
+        ((state.vizEnabled && !silkIdle) || state.doveMode !== 'off')) frameId = requestAnimationFrame(loop);
+  }
   function loop(nowMs) {
-    if (state.paused || document.hidden) return;
-    requestAnimationFrame(loop);
-
-    const targetFps = state.qualityMode === 'eco' ? 4 : state.qualityMode === 'balanced' ? 30 : state.fpsLimit;
+    frameId = 0;
+    scheduleFrame();
+    if (!frameId) return;
+    const targetFps = state.qualityMode === 'balanced' ? Math.min(30, state.fpsLimit) : state.fpsLimit;
     const minInterval = 1000 / Math.max(1, targetFps);
     const elapsed = nowMs - lastFrameMs;
-    if (elapsed < minInterval - 1.5) return;
+    // Preserve fractional frame time on displays such as 120/144 Hz.
+    if (nowMs + 0.5 < nextFrameMs) return;
+    nextFrameMs = (nowMs - nextFrameMs >= minInterval ? nowMs : nextFrameMs) + minInterval;
     const dt = clamp(elapsed / 1000, 0.004, 0.066);
     lastFrameMs = nowMs;
     const tSec = nowMs * 0.001;
 
-    if (state.qualityMode === 'eco') return;
     renderDoves(tSec, dt);
+    if (!state.vizEnabled) return;
+    const quiet = IN_WE && state.vizStyle === 'chapel_silk_wave' &&
+      (!audioHasSignal || performance.now() - lastAudioMs >= 900) &&
+      (state.musicMode === 'off' || audio.paused);
+    if (quiet && silkIdle) return;
     updateAudio(tSec, dt);
+    silkIdle = quiet && smoothBins.every(v => v < 0.0001);
+    if (silkIdle) { smoothBins.fill(0); peaks.fill(0); }
     renderVisualizers(tSec);
   }
 
@@ -1709,5 +1742,4 @@
   applyUrlPreviewParams();
   initBrowserPreviewUI();
   applySettings();
-  requestAnimationFrame(loop);
 })();

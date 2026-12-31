@@ -272,7 +272,7 @@
   let simPhase = 0;
 
   function ingestWeAudio(arr) {
-    if (!Array.isArray(arr) || arr.length < 64) return;
+    if (state.paused || document.hidden || !arr || arr.length < 64) return;
     lastWeAudioTs = performance.now();
     const half = Math.min(64, Math.floor(arr.length / 2));
     for (let i = 0; i < NUM_BARS; i++) {
@@ -406,19 +406,40 @@
     }));
   }
 
+  let spectrumIdle = false;
+  function fitBuffer(canvas, width, height) {
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }
   function resizeCanvases() {
+    spectrumIdle = false;
     vw = Math.max(1, window.innerWidth);
     vh = Math.max(1, window.innerHeight);
-    fxCanvas.width = vw;
-    fxCanvas.height = vh;
+    const eco = state.qualityMode === 'eco';
+    fitBuffer(fxCanvas, eco ? 1 : vw, eco ? 1 : vh);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    vizCanvas.width = Math.max(1, Math.round(vw * dpr));
-    vizCanvas.height = Math.max(1, Math.round(vh * dpr));
-    vizCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const enabled = !eco && state.audioBarEnabled;
+    // Bound both halos by maximum ray length, stroke and contrast padding.
+    const halo = ['halo_dense', 'halo_ring'].includes(state.audioBarStyle);
+    const radius = Math.min(vw, vh) * 0.456 * clamp(state.audioBarScale, 50, 160) / 100 + 16;
+    const x = halo ? Math.max(0, Math.floor(vw * 0.62 - radius)) : 0;
+    const y = halo ? Math.max(0, Math.floor(vh * 0.40 - radius)) : 0;
+    const w = halo ? Math.min(vw, Math.ceil(vw * 0.62 + radius)) - x : vw;
+    const h = halo ? Math.min(vh, Math.ceil(vh * 0.40 + radius)) - y : vh;
+    Object.assign(vizCanvas.style, {
+      display: enabled ? 'block' : 'none', left: x + 'px', top: y + 'px',
+      width: w + 'px', height: h + 'px'
+    });
+    fitBuffer(vizCanvas, enabled ? Math.round(w * dpr) : 1, enabled ? Math.round(h * dpr) : 1);
+    vizCtx.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
     if (miniCanvas) {
-      miniCanvas.width = Math.round(196 * dpr);
-      miniCanvas.height = Math.round(22 * dpr);
+      fitBuffer(miniCanvas, Math.round(196 * dpr), Math.round(22 * dpr));
       miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (eco) {
+      lightningAlpha = 0;
+      lightningFlash.style.opacity = '0';
+      trail.length = ripples.length = 0;
     }
   }
 
@@ -464,6 +485,7 @@
 
   // ---------- Apply Styles & Layout ----------
   function applyLayoutAndStyles() {
+    resizeCanvases();
     body.dataset.motion = state.motionMode;
     body.dataset.quality = state.qualityMode;
     body.dataset.weather = state.weatherMode;
@@ -599,7 +621,7 @@
     const p = video.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
-        if (!video.muted) {
+        if (!video.muted && state.motionMode === 'dynamic' && !state.paused && !document.hidden) {
           video.muted = true;
           video.play().catch(() => {});
         }
@@ -752,8 +774,12 @@
   }
 
   function renderVisualizers() {
-    vizCtx.clearRect(0, 0, vw, vh);
-    if (miniCtx) miniCtx.clearRect(0, 0, 196, 22);
+    // Once the sound and peak trails settle, retain the last static drawing.
+    const idle = audioEnergy < 0.00001 && peakBins.every(v => v < 0.001) &&
+      state.audioBarStyle !== 'wave_ocean';
+    if (idle && spectrumIdle) return;
+    spectrumIdle = idle;
+    if (state.audioWidgetBar && state.widgetEnabled && miniCtx) miniCtx.clearRect(0, 0, 196, 22);
 
     const alpha = clamp(state.audioBarOpacity, 10, 100) / 100;
     const rgb = state.audioBarColor;
@@ -782,6 +808,7 @@
 
     if (!state.audioBarEnabled || state.qualityMode === 'eco') return;
 
+    vizCtx.clearRect(0, 0, vw, vh);
     const style = state.audioBarStyle;
     vizCtx.save();
 
@@ -1141,8 +1168,9 @@
 
   // ---------- Render Weather, Petals, Birds, Trail & Ripples ----------
   function renderEffects(dtSec) {
-    fxCtx.clearRect(0, 0, vw, vh);
     if (state.qualityMode === 'eco') return;
+    fxCtx.clearRect(0, 0, vw, vh);
+    const step = dtSec * 30;
 
     const isBalanced = state.qualityMode === 'balanced';
     const pxShift = (state.mouseParallax ? curMx : 0) * 14;
@@ -1153,8 +1181,8 @@
       fxCtx.strokeStyle = 'rgba(232, 224, 248, 0.36)';
       fxCtx.lineWidth = 1.4;
       for (const b of birds) {
-        b.x += b.vx;
-        b.wing += b.wingSpeed;
+        b.x += (b.vx) * step;
+        b.wing += (b.wingSpeed) * step;
         if (b.x > vw + 40) {
           b.x = -40;
           b.y = vh * (0.10 + Math.random() * 0.28);
@@ -1176,9 +1204,9 @@
       const moteLimit = isBalanced ? 20 : fogMotes.length;
       for (let i = 0; i < moteLimit; i++) {
         const m = fogMotes[i];
-        m.x += m.vx;
-        m.y += m.vy;
-        m.phase += 0.02;
+        m.x += (m.vx) * step;
+        m.y += (m.vy) * step;
+        m.phase += (0.02) * step;
         if (m.y < -10) { m.y = vh + 10; m.x = Math.random() * vw; }
         if (m.x < -10) m.x = vw + 10;
         if (m.x > vw + 10) m.x = -10;
@@ -1192,10 +1220,10 @@
         const pLimit = isBalanced ? 18 : petals.length;
         for (let i = 0; i < pLimit; i++) {
           const p = petals[i];
-          p.sway += p.swaySpeed;
-          p.x += p.vx + Math.sin(p.sway) * 0.55;
-          p.y += p.vy * (state.weatherMode === 'fog' ? 0.65 : 1);
-          p.rot += p.vrot;
+          p.sway += (p.swaySpeed) * step;
+          p.x += (p.vx + Math.sin(p.sway) * 0.55) * step;
+          p.y += (p.vy * (state.weatherMode === 'fog' ? 0.65 : 1)) * step;
+          p.rot += (p.vrot) * step;
           if (p.y > vh + 24) { p.y = -24; p.x = Math.random() * vw * 1.1; }
           if (p.x < -24) p.x = vw + 24;
           fxCtx.save();
@@ -1219,8 +1247,8 @@
       fxCtx.beginPath();
       for (let i = 0; i < count; i++) {
         const d = rainDrops[i];
-        d.x += windX * speedMul;
-        d.y += d.speed * speedMul;
+        d.x += (windX * speedMul) * step;
+        d.y += (d.speed * speedMul) * step;
         if (d.y > vh + 30 || d.x < -40) {
           d.y = -20 - Math.random() * 120;
           d.x = Math.random() * vw * 1.25;
@@ -1243,9 +1271,9 @@
       const count = isBalanced ? 55 : snowFlakes.length;
       for (let i = 0; i < count; i++) {
         const s = snowFlakes[i];
-        s.phase += 0.022;
-        s.x += s.vx + Math.sin(s.phase) * 0.5;
-        s.y += s.vy;
+        s.phase += (0.022) * step;
+        s.x += (s.vx + Math.sin(s.phase) * 0.5) * step;
+        s.y += (s.vy) * step;
         if (s.y > vh + 12) { s.y = -12; s.x = Math.random() * vw; }
         if (s.x < -12) s.x = vw + 12;
         if (s.x > vw + 12) s.x = -12;
@@ -1268,8 +1296,8 @@
     if (state.mouseTrailEnabled && trail.length > 0 && !isBalanced) {
       for (let i = trail.length - 1; i >= 0; i--) {
         const pt = trail[i];
-        pt.x += pt.vx;
-        pt.y += pt.vy;
+        pt.x += (pt.vx) * step;
+        pt.y += (pt.vy) * step;
         pt.life -= dtSec * 1.9;
         if (pt.life <= 0) {
           trail.splice(i, 1);
@@ -1286,7 +1314,7 @@
     if (ripples.length > 0) {
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
-        rp.r += (rp.maxR - rp.r) * 0.09 + 1.2;
+        rp.r += ((rp.maxR - rp.r) * 0.09 + 1.2) * step;
         rp.life -= dtSec * 1.5;
         if (rp.life <= 0) {
           ripples.splice(i, 1);
@@ -1307,13 +1335,25 @@
   let fpsFrames = 0;
   let fpsLastReport = 0;
 
+  let nextTick = 0, frameId = 0;
+  function schedule() {
+    if (state.paused || document.hidden) {
+      cancelAnimationFrame(frameId);
+      frameId = nextTick = lastTs = 0;
+    } else if (!frameId) {
+      frameId = requestAnimationFrame(tick);
+    }
+  }
+
   function tick(ts) {
-    requestAnimationFrame(tick);
-    if (state.paused || document.hidden) return;
+    frameId = 0;
+    schedule();
+    if (!frameId) return;
 
     const capFps = state.qualityMode === 'eco' ? 10 : Math.min(state.fpsLimit || 60, state.qualityMode === 'balanced' ? 30 : 45);
     const minDelta = 1000 / capFps;
-    if (lastTs && ts - lastTs < minDelta) return;
+    if (ts + 0.5 < nextTick) return;
+    nextTick = (ts - nextTick >= minDelta ? ts : nextTick) + minDelta;
     const dtSec = lastTs ? clamp((ts - lastTs) / 1000, 0.008, 0.1) : 1 / 30;
     lastTs = ts;
 
@@ -1337,11 +1377,12 @@
     curMx += (targetMx - curMx) * 0.08;
     curMy += (targetMy - curMy) * 0.08;
     if (state.qualityMode !== 'eco' && state.mouseParallax) {
-      const extraZoom = 1.028;
       const baseZoom = clamp(state.zoomScale, 100, 135) / 100;
+      // Reserve only the pixels required by the parallax offset.
+      const safeZoom = Math.max(baseZoom, 1 + 22 / vw, 1 + 14 / vh);
       const tx = -curMx * 10;
       const ty = -curMy * 6;
-      mediaLayer.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${(baseZoom * extraZoom).toFixed(4)})`;
+      mediaLayer.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${safeZoom.toFixed(4)})`;
 
       const wp = clamp(state.widgetParallax, 0, 200) / 100;
       const wpx = -curMx * 14 * wp;
@@ -1446,6 +1487,7 @@
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
+    schedule();
     syncAudioAndVideo();
   });
 
@@ -1560,6 +1602,7 @@
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
+      schedule();
       syncAudioAndVideo();
     }
   };
@@ -1617,8 +1660,7 @@
   } catch (_) {}
 
   // Boot
-  resizeCanvases();
   initParticles();
   applyLayoutAndStyles();
-  requestAnimationFrame(tick);
+  schedule();
 })();
