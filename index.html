@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>wallpaper-themes · 全部 11 款动态壁纸统一在线预览总站</title>
-  <meta name="description" content="OriginJinMu 动态壁纸统一在线互动预览总站 — 收录全部 11 款 Wallpaper Engine 与视觉壁纸作品的轻量网页互动预览。" />
+  <title>动态壁纸预览 · wallpaper-themes</title>
+  <meta name="description" content="OriginJinMu 动态壁纸统一在线互动预览总站 — 试用 Wallpaper Engine 的时钟、天气和频谱，比较低帧率与高刷新效果。" />
   <style>
     :root {
       --bg: #060711;
@@ -178,6 +178,38 @@
       border-color: rgba(255, 255, 255, 0.56);
       color: #fff;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    @media (min-width: 681px) and (max-width: 940px) {
+      .toolbar { justify-content: center; }
+      .playback { order: 3; width: 100%; }
+    }
+    .playback { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px; }
+    .preset { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; cursor: pointer; min-height: 36px; white-space: nowrap; }
+    .preset input { width: 17px; height: 17px; margin: 0; cursor: inherit; accent-color: #aab9ff; }
+    .preset:has(:checked) { color: #bde8ff; }
+    .rate-picker { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+    .rate-picker select {
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid rgba(152,206,255,.45);
+      border-radius: 10px;
+      font: inherit;
+      color: #f5f8ff;
+      background: #202b48;
+      cursor: pointer;
+    }
+    .rate-help { margin: -16px auto -4px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .rate-help a, .version-link { color: #b9ddff; text-underline-offset: 3px; }
+    .release-info {
+      display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+      font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .version-link { padding: 4px 0; }
+    a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0s !important; }
+      .card:hover, .card:hover .cover { transform: none; }
     }
 
     .org-links {
@@ -384,7 +416,11 @@
     @media (max-width: 680px) {
       .wrap { padding: 36px 16px 52px; }
       .grid { grid-template-columns: 1fr; }
-      .toolbar { padding: 12px; }
+      .toolbar { padding: 12px; justify-content: center; }
+      .filter-tabs { justify-content: center; }
+      .tab-btn { padding: 7px 10px; }
+      .rate-help { text-align: left; }
+      .card-body { padding: 14px 15px 16px; }
     }
   </style>
 </head>
@@ -393,37 +429,58 @@
 
   <main class="wrap">
     <header class="hero">
-      <div class="pill-badge"><span class="dot"></span><span>WALLPAPER-THEMES · UNIFIED WEB PREVIEW</span></div>
-      <h1>动态壁纸统一在线预览总站</h1>
+      <div class="pill-badge"><span class="dot"></span><span>WALLPAPER-THEMES  ·  2027.01</span></div>
+      <h1>动态壁纸预览</h1>
       <p class="subtitle">
-        一站浏览全部 <strong>11 款</strong> Wallpaper Engine 与视觉动态壁纸的轻量网页互动预览。
-        本站仅托管压缩静态图与前端交互组件，所有 <strong>4K 无损原图、完整动态视频与工程源码</strong> 均存放于私有归档总库。
+        在浏览器中试用时钟、天气和音频频谱。网页采用轻量素材，完整工程保留原始视频与高清静帧。
       </p>
       <div class="stats-row">
-        <span class="stat-chip"><strong>10</strong> 款完整收录</span>
-        <span class="stat-chip"><strong>8</strong> 款交互动态壁纸</span>
-        <span class="stat-chip"><strong>2</strong> 款纯观赏画廊</span>
-        <span class="stat-chip"><strong>8</strong> 款已上架 Steam 创意工坊</span>
+        <span class="stat-chip"><strong data-count="all">11</strong> 款完整收录</span>
+        <span class="stat-chip"><strong data-count="interactive">9</strong> 款交互动态壁纸</span>
+        <span class="stat-chip"><strong data-count="gallery">2</strong> 款互动图廊</span>
+        <span class="stat-chip"><strong data-count="steam">9</strong> 款已上架 Steam 创意工坊</span>
       </div>
     </header>
 
     <div class="toolbar">
-      <div class="filter-tabs" role="tablist" aria-label="作品筛选">
-        <button class="tab-btn active" type="button" data-filter="all">全部 11 款</button>
-        <button class="tab-btn" type="button" data-filter="interactive">交互动态壁纸 (8)</button>
-        <button class="tab-btn" type="button" data-filter="gallery">纯观赏画廊 (2)</button>
+      <div class="filter-tabs" role="group" aria-label="作品筛选">
+        <button class="tab-btn active" type="button" aria-pressed="true" data-filter="all">全部 (<span data-count="all">11</span>)</button>
+        <button class="tab-btn" type="button" aria-pressed="false" data-filter="interactive">桌面壁纸 (<span data-count="interactive">9</span>)</button>
+        <button class="tab-btn" type="button" aria-pressed="false" data-filter="gallery">互动图廊 (<span data-count="gallery">2</span>)</button>
+      </div>
+      <div class="playback">
+      <label class="rate-picker">
+        实时特效上限
+        <select id="preview-rate" aria-describedby="rate-help">
+          <option value="">自动</option>
+          <option value="15">15 FPS</option>
+          <option value="24">24 FPS</option>
+          <option value="30">30 FPS</option>
+          <option value="60">60 FPS</option>
+          <option value="90">90 FPS</option>
+          <option value="120">120 FPS</option>
+          <option value="144">144 FPS</option>
+          <option value="165">165 FPS</option>
+          <option value="240">240 FPS</option>
+        </select>
+      </label>
+      <label class="preset"><input id="preview-light" type="checkbox" aria-describedby="rate-help">轻量特效</label>
       </div>
       <div class="org-links">
         <a class="org-link" href="https://github.com/wallpaper-themes" target="_blank" rel="noopener">组织主页</a>
-        <a class="org-link" href="https://github.com/wallpaper-themes/wallpaper-themes" target="_blank" rel="noopener">私有总库（仅本人）</a>
+        <a class="org-link" href="https://github.com/wallpaper-themes/wallpaper-themes" target="_blank" rel="noopener">私有总库</a>
       </div>
     </div>
 
+    <p id="rate-help" class="rate-help">
+      <span id="preset-help" role="status">自动模式最高 120 FPS。轻量特效保留原图分辨率，减少背景动画。实际帧率取决于屏幕和设备。</span>
+      <a href="https://github.com/wallpaper-themes/wallpaper-themes.github.io#performance">设置与测试说明</a>
+    </p>
     <section class="grid" id="gallery-grid">
       <!-- 1. 星月夜 -->
-      <article class="card" data-category="interactive">
+      <article class="card" data-category="interactive" data-light="starry-moonlit-night">
         <a class="cover-wrap" href="starry-moonlit-night/">
-          <img class="cover" src="starry-moonlit-night/preview.jpg" alt="星月夜封面预览" loading="eager" />
+          <img class="cover" width="1280" height="720" decoding="async" src="starry-moonlit-night/preview.jpg" alt="星月夜封面预览" loading="eager" />
           <span class="cover-badge">交互动态壁纸</span>
         </a>
         <div class="card-body">
@@ -433,7 +490,11 @@
             <span class="tag">液态玻璃月历</span>
           </div>
           <h2>《星月夜》</h2>
-          <p>《崩坏：星穹铁道》欢愉星神「阿哈」拟人少女 · 棋盘格礼帽回眸掌托新月；内置一镜到底 GPU 运镜入场、实时风场拂发微动、自然眨眼与液态玻璃时钟月历。</p>
+          <p>《崩坏：星穹铁道》欢愉星神「阿哈」拟人少女 · 棋盘格礼帽回眸掌托新月，内置一镜到底 GPU 运镜入场、实时风场拂发微动、自然眨眼与液态玻璃时钟月历。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/starry-moonlit-night-v2.2" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v2.2 ↗</a>
+          </div>
           <div class="actions">
             <a class="btn btn-primary" href="starry-moonlit-night/">🌐 在线预览</a>
             <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866284223" target="_blank" rel="noopener">🎮 创意工坊</a>
@@ -443,9 +504,9 @@
       </article>
 
       <!-- 2. 时变·三香 -->
-      <article class="card" data-category="interactive">
+      <article class="card" data-category="interactive" data-light="tri-theme">
         <a class="cover-wrap" href="tri-theme/index.html?webpreview=1">
-          <img class="cover" src="tri-theme/preview.jpg" alt="时变·三香封面预览" loading="eager" />
+          <img class="cover" width="1920" height="1080" decoding="async" src="tri-theme/preview.jpg" alt="时变·三香封面预览" loading="eager" />
           <span class="cover-badge">交互动态壁纸</span>
         </a>
         <div class="card-body">
@@ -455,7 +516,11 @@
             <span class="tag violet">12h/24h 竖向滑轨</span>
           </div>
           <h2>【时变·三香】守岸人·春日野穹·白色艺术Miku</h2>
-          <p>清晨守岸人（冰蓝微尘）、午间春日野穹（暖金浮粉）、晚间白艺术 Miku（纯白花瓣）随现实时间自动切换，支持昼夜光影连续渐变、时间轴拖动预览与 10 款音频频谱。</p>
+          <p>清晨守岸人（冰蓝微尘）、午间春日野穹（暖金浮粉）、晚间白艺术 Miku（纯白花瓣）随现实时间自动切换，支持昼夜光影连续渐变、时间轴拖动预览与 11 款音频频谱。</p>
+          <div class="release-info">
+            <span>网页底图 · 1440p / 4K</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/wallpaper-tri-time-liquid-glass-v1.2" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2 ↗</a>
+          </div>
           <div class="actions">
             <a class="btn btn-primary" href="tri-theme/index.html?webpreview=1">🌐 在线预览</a>
             <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866343147" target="_blank" rel="noopener">🎮 创意工坊</a>
@@ -465,9 +530,9 @@
       </article>
 
       <!-- 3. 白花十四行诗 -->
-      <article class="card" data-category="interactive">
+      <article class="card" data-category="interactive" data-light="miku-whiteart">
         <a class="cover-wrap" href="miku-whiteart/">
-          <img class="cover" src="miku-whiteart/preview.jpg" alt="白花十四行诗封面预览" loading="eager" />
+          <img class="cover" width="1920" height="1080" decoding="async" src="miku-whiteart/preview.jpg" alt="白花十四行诗封面预览" loading="eager" />
           <span class="cover-badge">交互动态壁纸</span>
         </a>
         <div class="card-body">
@@ -478,6 +543,10 @@
           </div>
           <h2>《白花十四行诗｜初音于五色光阴中静立》</h2>
           <p>晨曦雾蓝 → 晴昼纯白 → 琥珀流金 → 紫岚轻纱 → 幽紫月华五套精调色调流转，搭配 12h/24h 液态玻璃时间滑轨、月历卡片与柔和花瓣微尘光效。</p>
+          <div class="release-info">
+            <span>网页底图 · 3840×2160</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/wallpaper-miku-whiteart-time-v1.3" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.3 ↗</a>
+          </div>
           <div class="actions">
             <a class="btn btn-primary" href="miku-whiteart/">🌐 在线预览</a>
             <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866335627" target="_blank" rel="noopener">🎮 创意工坊</a>
@@ -487,9 +556,9 @@
       </article>
 
       <!-- 4. 灰烬礼拜堂 -->
-      <article class="card" data-category="interactive">
+      <article class="card" data-category="interactive" data-light="chapel-of-ashes">
         <a class="cover-wrap" href="chapel-of-ashes/">
-          <img class="cover" src="chapel-of-ashes/preview.jpg" alt="灰烬礼拜堂封面预览" loading="lazy" />
+          <img class="cover" width="1920" height="1080" decoding="async" src="chapel-of-ashes/preview.jpg" alt="灰烬礼拜堂封面预览" loading="lazy" />
           <span class="cover-badge">交互动态壁纸</span>
         </a>
         <div class="card-body">
@@ -499,11 +568,170 @@
             <span class="tag">振翅白鸽 · 10 频谱</span>
           </div>
           <h2>《灰烬礼拜堂｜天使在无人的教堂唱歌》</h2>
-          <p>废墟教堂白翼天使执剑垂首，内置 7 首圣歌播放器、10 款圣歌音频频谱、逆光振翅白鸽与《光轮拾遗》双章文案晨金/暮蓝光影联动。</p>
+          <p>废墟教堂白翼天使执剑垂首，内置 7 首圣歌播放器、11 款圣歌音频频谱、逆光振翅白鸽与《光轮拾遗》双章文案晨金/暮蓝光影联动。</p>
+          <div class="release-info">
+            <span>网页底图 · 2560×1440</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/chapel-of-ashes-v1.6.0" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.6.0 ↗</a>
+          </div>
           <div class="actions">
             <a class="btn btn-primary" href="chapel-of-ashes/">🌐 在线预览</a>
             <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866308972" target="_blank" rel="noopener">🎮 创意工坊</a>
             <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/chapel-of-ashes" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. 月蚀圣堂 · 哥伦比娅 -->
+      <article class="card" data-category="interactive">
+        <a class="cover-wrap" href="columbina-starlight-moonriver/preview.html">
+          <img class="cover" width="1280" height="720" decoding="async" src="columbina-starlight-moonriver/preview.jpg" alt="月蚀圣堂 · 哥伦比娅封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">原神 · 哥伦比娅</span>
+            <span class="tag">五形态 · 月蚀互动</span>
+            <span class="tag">27 颗行星公转</span>
+          </div>
+          <h2>《月蚀圣堂｜哥伦比娅于星河深处轻揽银月》</h2>
+          <p>双画卷与五种月相形态切换、12 款音频频谱、单击月汐/长按绯红月蚀/双击血月互动，以及可独立开关的液态丝绸流动星河与真实月壤纹理行星公转。</p>
+          <div class="release-info">
+            <span>网页底图 · 3840×2160</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/columbina-starlight-moonriver-v1.1.0" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.1.0 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="columbina-starlight-moonriver/preview.html">🌐 主题总览</a>
+            <a class="btn btn-ghost" href="columbina-starlight-moonriver/">✨ 全屏互动</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866319945" target="_blank" rel="noopener">🎮 工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/columbina-starlight-moonriver" target="_blank" rel="noopener">📦 分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 6. 伊蕾娜 · 无言之屏 -->
+      <article class="card" data-category="interactive" data-light="elaina-starlight-petals">
+        <a class="cover-wrap" href="elaina-starlight-petals/">
+          <img class="cover" width="720" height="720" decoding="async" src="elaina-starlight-petals/preview.jpg" alt="伊蕾娜 · 无言之屏封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">魔女之旅 · 伊蕾娜</span>
+            <span class="tag">5 种天气 · 3 静帧</span>
+            <span class="tag">12 款频谱演示</span>
+          </div>
+          <h2>《伊蕾娜 · 无言之屏》</h2>
+          <p>灰之魔女伊蕾娜星环落樱三组静帧与 3D 景深视差，左上角控制台可实时切换 3 姿态、5 种动态天气、12 款音频频谱（内置合成演示）与磨砂/无框组件样式。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/elaina-starlight-petals-v1.2.0" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2.0 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="elaina-starlight-petals/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866436071" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/elaina-starlight-petals" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 7. Kimi · 乐之音 琴 -->
+      <article class="card" data-category="interactive" data-light="kimi-yue-zhi-yin-qin">
+        <a class="cover-wrap" href="kimi-yue-zhi-yin-qin/">
+          <img class="cover" width="1280" height="720" decoding="async" src="kimi-yue-zhi-yin-qin/preview.jpg" alt="Kimi · 乐之音 琴封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag gold">暗调录音室 · 吉他</span>
+            <span class="tag">4 时段光影</span>
+            <span class="tag">实时月相 · VU 频谱</span>
+          </div>
+          <h2>《Kimi · 乐之音 琴》</h2>
+          <p>暗调演播室抱吉他少女与黑胶棱镜刻度环，网页控制台支持切换四段录音室时段氛围、磨砂/无框组件、构图缩放、合成 VU 频谱与示例媒体卡片。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/kimi-yue-zhi-yin-qin-v1.2.0" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2.0 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="kimi-yue-zhi-yin-qin/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864930230" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-yue-zhi-yin-qin" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 8. Kimi · 月下钢琴曲丨月与棱镜 -->
+      <article class="card" data-category="interactive" data-light="kimi-moonlight-prism">
+        <a class="cover-wrap" href="kimi-moonlight-prism/">
+          <img class="cover" width="1280" height="720" decoding="async" src="kimi-moonlight-prism/preview.jpg" alt="Kimi · 月下钢琴曲封面预览" loading="lazy" />
+          <span class="cover-badge">交互动态壁纸</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag gold">星空钢琴 · 三棱镜</span>
+            <span class="tag">4 月华氛围</span>
+            <span class="tag violet">棱镜谐波频谱</span>
+          </div>
+          <h2>《Kimi · 月下钢琴曲丨月与棱镜》</h2>
+          <p>月夜星空下的钢琴与彩虹棱镜光束，右上悬浮天体星盘折射环，支持四段月华氛围切换、实时天文月相、合成棱镜谐波频谱与示例媒体卡片预览。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/kimi-moonlight-prism-v1.2.0" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2.0 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="kimi-moonlight-prism/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864941524" target="_blank" rel="noopener">🎮 创意工坊</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-moonlight-prism" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 9. 暗黑童话诗集 -->
+      <article class="card" data-category="gallery" data-light="dark-fairy-tale-p1">
+        <a class="cover-wrap" href="dark-fairy-tale-p1/">
+          <img class="cover" width="1280" height="720" decoding="async" src="dark-fairy-tale-p1/preview.jpg" alt="暗黑童话诗集封面预览" loading="lazy" />
+          <span class="cover-badge gallery">互动图廊</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">鲸尾少女 · 十幕横卷</span>
+            <span class="tag">Ken Burns 轮映</span>
+            <span class="tag">横向全景巡航</span>
+          </div>
+          <h2>《暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）》</h2>
+          <p>原创暗黑童话「鲸尾少女」十幕连画交互长廊，支持电影感轮映与横卷巡航双模式、毛玻璃胶片条跳转、快捷键导航与银蓝星雪微粒氛围（未上创意工坊）。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/dark-fairy-tale-p1-v1.2" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="dark-fairy-tale-p1/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/dark-fairy-tale-p1" target="_blank" rel="noopener">📦 总库分支</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 10. Carbon · Live2D动态壁纸 -->
+      <article class="card" data-category="gallery" data-light="live2d-40s-1080p">
+        <a class="cover-wrap" href="live2d-40s-1080p/">
+          <img class="cover" width="1280" height="720" decoding="async" src="live2d-40s-1080p/preview.jpg" alt="Carbon · Live2D动态壁纸封面预览" loading="lazy" />
+          <span class="cover-badge gallery">互动图廊</span>
+        </a>
+        <div class="card-body">
+          <div class="tags">
+            <span class="tag violet">猫耳异瞳 · Carbon</span>
+            <span class="tag gold">虹光棱镜 · 黎曼公式</span>
+            <span class="tag">3D 视差呼吸</span>
+          </div>
+          <h2>Carbon · Live2D动态壁纸</h2>
+          <p>原创猫耳异瞳少女「Carbon」手托虹光六角棱镜与黎曼猜想 ζ(s) 公式，支持 3D 鼠标视差呼吸、棱镜星环粒子、浮动公式与可开关极简时钟（完整 40s 视频存于私有总库）。</p>
+          <div class="release-info">
+            <span>网页底图 · 1920×1080</span>
+            <a class="version-link" href="https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/live2d-40s-1080p-v1.2" title="需要私有总库访问权限" target="_blank" rel="noopener">私有版 v1.2 ↗</a>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="live2d-40s-1080p/">🌐 在线预览</a>
+            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/live2d-40s-1080p" target="_blank" rel="noopener">📦 总库分支</a>
           </div>
         </div>
       </article>
@@ -523,146 +751,15 @@
           </div>
         </div>
       </article>
-
-      <!-- 5. 月蚀圣堂 · 哥伦比娅 -->
-      <article class="card" data-category="interactive">
-        <a class="cover-wrap" href="columbina-starlight-moonriver/preview.html">
-          <img class="cover" src="columbina-starlight-moonriver/preview.jpg" alt="月蚀圣堂 · 哥伦比娅封面预览" loading="lazy" />
-          <span class="cover-badge">交互动态壁纸</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag violet">原神 · 哥伦比娅</span>
-            <span class="tag">五形态 · 月蚀互动</span>
-            <span class="tag">27 颗行星公转</span>
-          </div>
-          <h2>《月蚀圣堂｜哥伦比娅于星河深处轻揽银月》</h2>
-          <p>双画卷与五种月相形态切换、12 款音频频谱、单击月汐/长按绯红月蚀/双击血月互动，以及可独立开关的液态丝绸流动星河与真实月壤纹理行星公转。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="columbina-starlight-moonriver/preview.html">🌐 主题总览</a>
-            <a class="btn btn-ghost" href="columbina-starlight-moonriver/">✨ 全屏互动</a>
-            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866319945" target="_blank" rel="noopener">🎮 工坊</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/columbina-starlight-moonriver" target="_blank" rel="noopener">📦 分支</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- 6. 伊蕾娜 · 无言之屏 -->
-      <article class="card" data-category="interactive">
-        <a class="cover-wrap" href="elaina-starlight-petals/">
-          <img class="cover" src="elaina-starlight-petals/preview.jpg" alt="伊蕾娜 · 无言之屏封面预览" loading="lazy" />
-          <span class="cover-badge">交互动态壁纸</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag violet">魔女之旅 · 伊蕾娜</span>
-            <span class="tag">5 种天气 · 3 静帧</span>
-            <span class="tag">12 款频谱演示</span>
-          </div>
-          <h2>《伊蕾娜 · 无言之屏》</h2>
-          <p>灰之魔女伊蕾娜星环落樱三组静帧与 3D 景深视差；左上角控制台可实时切换 3 姿态、5 种动态天气、12 款音频频谱（内置合成演示）与磨砂/无框组件样式。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="elaina-starlight-petals/">🌐 在线预览</a>
-            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3866436071" target="_blank" rel="noopener">🎮 创意工坊</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/elaina-starlight-petals" target="_blank" rel="noopener">📦 总库分支</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- 7. Kimi · 乐之音 琴 -->
-      <article class="card" data-category="interactive">
-        <a class="cover-wrap" href="kimi-yue-zhi-yin-qin/">
-          <img class="cover" src="kimi-yue-zhi-yin-qin/preview.jpg" alt="Kimi · 乐之音 琴封面预览" loading="lazy" />
-          <span class="cover-badge">交互动态壁纸</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag gold">暗调录音室 · 吉他</span>
-            <span class="tag">4 时段光影</span>
-            <span class="tag">实时月相 · VU 频谱</span>
-          </div>
-          <h2>《Kimi · 乐之音 琴》</h2>
-          <p>暗调演播室抱吉他少女与黑胶棱镜刻度环；网页控制台支持切换四段录音室时段氛围、磨砂/无框组件、构图缩放、合成 VU 频谱与示例媒体卡片。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="kimi-yue-zhi-yin-qin/">🌐 在线预览</a>
-            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864930230" target="_blank" rel="noopener">🎮 创意工坊</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-yue-zhi-yin-qin" target="_blank" rel="noopener">📦 总库分支</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- 8. Kimi · 月下钢琴曲丨月与棱镜 -->
-      <article class="card" data-category="interactive">
-        <a class="cover-wrap" href="kimi-moonlight-prism/">
-          <img class="cover" src="kimi-moonlight-prism/preview.jpg" alt="Kimi · 月下钢琴曲封面预览" loading="lazy" />
-          <span class="cover-badge">交互动态壁纸</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag gold">星空钢琴 · 三棱镜</span>
-            <span class="tag">4 月华氛围</span>
-            <span class="tag violet">棱镜谐波频谱</span>
-          </div>
-          <h2>《Kimi · 月下钢琴曲丨月与棱镜》</h2>
-          <p>月夜星空下的钢琴与彩虹棱镜光束，右上悬浮天体星盘折射环；支持四段月华氛围切换、实时天文月相、合成棱镜谐波频谱与示例媒体卡片预览。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="kimi-moonlight-prism/">🌐 在线预览</a>
-            <a class="btn btn-ghost" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3864941524" target="_blank" rel="noopener">🎮 创意工坊</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-moonlight-prism" target="_blank" rel="noopener">📦 总库分支</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- 9. 暗黑童话诗集 -->
-      <article class="card" data-category="gallery">
-        <a class="cover-wrap" href="dark-fairy-tale-p1/">
-          <img class="cover" src="dark-fairy-tale-p1/preview.jpg" alt="暗黑童话诗集封面预览" loading="lazy" />
-          <span class="cover-badge gallery">纯观赏画廊</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag violet">鲸尾少女 · 十幕横卷</span>
-            <span class="tag">Ken Burns 轮映</span>
-            <span class="tag">横向全景巡航</span>
-          </div>
-          <h2>《暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）》</h2>
-          <p>原创暗黑童话「鲸尾少女」十幕连画交互长廊，支持电影感轮映与横卷巡航双模式、毛玻璃胶片条跳转、快捷键导航与银蓝星雪微粒氛围（未上创意工坊）。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="dark-fairy-tale-p1/">🌐 在线预览</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/dark-fairy-tale-p1" target="_blank" rel="noopener">📦 总库分支</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- 10. Carbon · Live2D动态壁纸 -->
-      <article class="card" data-category="gallery">
-        <a class="cover-wrap" href="live2d-40s-1080p/">
-          <img class="cover" src="live2d-40s-1080p/preview.jpg" alt="Carbon · Live2D动态壁纸封面预览" loading="lazy" />
-          <span class="cover-badge gallery">纯观赏画廊</span>
-        </a>
-        <div class="card-body">
-          <div class="tags">
-            <span class="tag violet">猫耳异瞳 · Carbon</span>
-            <span class="tag gold">虹光棱镜 · 黎曼公式</span>
-            <span class="tag">3D 视差呼吸</span>
-          </div>
-          <h2>Carbon · Live2D动态壁纸</h2>
-          <p>原创猫耳异瞳少女「Carbon」手托虹光六角棱镜与黎曼猜想 ζ(s) 公式；支持 3D 鼠标视差呼吸、棱镜星环粒子、浮动公式与可开关极简时钟（完整 40s 视频存于私有总库）。</p>
-          <div class="actions">
-            <a class="btn btn-primary" href="live2d-40s-1080p/">🌐 在线预览</a>
-            <a class="btn btn-ghost" href="https://github.com/wallpaper-themes/wallpaper-themes/tree/live2d-40s-1080p" target="_blank" rel="noopener">📦 总库分支</a>
-          </div>
-        </div>
-      </article>
     </section>
 
     <footer>
       <div>
-        Created by <strong>OriginJinMu</strong> · 全部 11 款动态壁纸统一托管于
+        Created by <strong>OriginJinMu</strong> · 动态壁纸预览托管于
         <a href="https://github.com/wallpaper-themes/wallpaper-themes.github.io" target="_blank" rel="noopener">wallpaper-themes.github.io</a>
       </div>
       <div>
-        完整 4K 无损静帧、原始动态视频与工程包存放于私有总库
+        高清静帧、动态视频与工程包存放于私有总库
         <a href="https://github.com/wallpaper-themes/wallpaper-themes" target="_blank" rel="noopener">wallpaper-themes/wallpaper-themes</a>
       </div>
     </footer>
@@ -672,10 +769,77 @@
     (function () {
       const tabs = document.querySelectorAll('.tab-btn');
       const cards = document.querySelectorAll('#gallery-grid .card');
+      // Keep the totals synchronized when another project is added to the gallery.
+      const counts = {all: cards.length, interactive: 0, gallery: 0, steam: 0};
+      for (const card of cards) {
+        if (card.dataset.category === 'interactive' || card.dataset.category === 'gallery') {
+          counts[card.dataset.category]++;
+        }
+        if (card.querySelector('a[href*="steamcommunity.com/sharedfiles/filedetails/"]')) counts.steam++;
+      }
+      document.querySelectorAll('[data-count]').forEach(el => {
+        if (Object.prototype.hasOwnProperty.call(counts, el.dataset.count)) el.textContent = counts[el.dataset.count];
+      });
+      const rate = document.getElementById('preview-rate');
+      const light = document.getElementById('preview-light');
+      const hint = document.getElementById('preset-help');
+      const standardHint = hint.textContent;
+      const pageURL = new URL(location.href);
+      let preset = pageURL.searchParams.get('preset');
+      if (preset === null) {
+        try { preset = sessionStorage.getItem('wallpaper-preset'); } catch (_) {}
+      }
+      light.checked = preset === 'light';
+      let initialRate = pageURL.searchParams.get('fps');
+      if (initialRate === null) {
+        try { initialRate = sessionStorage.getItem('wallpaper-rate'); } catch (_) {}
+      }
+      if ([...rate.options].some(option => option.value === initialRate)) rate.value = initialRate;
+      // Preserve the authored link, including scene, timeline and preview parameters.
+      const links = [...document.querySelectorAll('#gallery-grid a[href]')]
+        .filter(link => !/^[a-z]+:/i.test(link.getAttribute('href')))
+        .map(link => ({ link, base: link.href, slug: link.closest('[data-light]')?.dataset.light }));
+      function applyRate() {
+        for (const { link, base, slug } of links) {
+          const target = new URL(base);
+          if (rate.value) target.searchParams.set('fps', rate.value);
+          else target.searchParams.delete('fps');
+          if (light.checked && slug) {
+            target.searchParams.set('preset', 'light');
+            if (slug === 'starry-moonlit-night') {
+              target.searchParams.set('motion', 'poster');
+              target.searchParams.set('sim', '1');
+            } else if (slug === 'chapel-of-ashes') {
+              target.searchParams.set('motion', 'static');
+              target.searchParams.set('dove', 'off');
+              target.searchParams.set('viz', 'vesper_minimal_dots');
+            }
+          }
+          link.href = target.href;
+        }
+        hint.textContent = light.checked
+          ? '支持的作品使用静帧、演示频谱或粒子，减少运镜。取消勾选可恢复默认预览。'
+          : standardHint;
+        if (light.checked) pageURL.searchParams.set('preset', 'light');
+        else pageURL.searchParams.delete('preset');
+        try { sessionStorage.setItem('wallpaper-preset', light.checked ? 'light' : ''); } catch (_) {}
+        if (rate.value) pageURL.searchParams.set('fps', rate.value);
+        else pageURL.searchParams.delete('fps');
+        try { sessionStorage.setItem('wallpaper-rate', rate.value); } catch (_) {}
+        if (pageURL.href !== location.href) {
+          try { history.replaceState(null, '', pageURL.href); } catch (_) {}
+        }
+      }
+      rate.addEventListener('change', applyRate);
+      light.addEventListener('change', applyRate);
+      applyRate();
       tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
           const filter = tab.dataset.filter;
-          tabs.forEach((t) => t.classList.toggle('active', t === tab));
+          tabs.forEach((t) => {
+            t.classList.toggle('active', t === tab);
+            t.setAttribute('aria-pressed', String(t === tab));
+          });
           cards.forEach((card) => {
             const match = filter === 'all' || card.dataset.category === filter;
             card.classList.toggle('hidden', !match);

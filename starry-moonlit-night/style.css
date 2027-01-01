@@ -15,8 +15,6 @@
   --panel-y: 50%;
   --panel-scale: 1;
   --panel-opacity: 0.96;
-  --panel-par-x: 0px;
-  --panel-par-y: 0px;
 
   --clock-font: "Segoe UI Variable Display Light", "Segoe UI Light", "Microsoft YaHei UI Light", "PingFang SC", sans-serif;
   --clock-size: 62px;
@@ -96,6 +94,9 @@ body[data-motion="realtime"] .video-lite {
   display: none !important;
 }
 body:not([data-gl-ready="on"]) .scene-gl,
+body[data-motion="poster"] .scene-gl,
+body[data-motion="poster"] .video-lite,
+body[data-motion="poster"] #overlay-canvas,
 body[data-motion="static"] .scene-gl,
 body[data-motion="static"] .video-lite {
   display: none !important;
@@ -107,7 +108,7 @@ body[data-motion="video"][data-vid-ready="on"] .static-img {
   opacity: 0;
 }
 
-/* ---------- 单层合并叠加画布（星屑 + 音频频谱 + 涟漪） ---------- */
+/* ---------- 星屑、涟漪和按需激活的频谱画布 ---------- */
 .overlay-canvas {
   position: absolute;
   inset: 0;
@@ -281,7 +282,7 @@ body[data-mirror="on"] .status-badges {
   opacity: var(--panel-opacity);
   pointer-events: auto;
   transform-origin: center center;
-  transform: translate3d(calc(-50% + var(--panel-par-x)), calc(-50% + var(--panel-par-y)), 0) scale(var(--panel-scale));
+  transform: translate3d(-50%, -50%, 0) scale(var(--panel-scale));
   transition: opacity 0.28s ease, left 0.42s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s ease;
 }
 
@@ -839,6 +840,7 @@ body[data-dock="auto_hide"] .liquid-dock.expanded {
 }
 .seg-3 { grid-template-columns: repeat(3, 1fr); }
 .seg-4 { grid-template-columns: repeat(4, 1fr); }
+.motion-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .seg-btn {
   appearance: none;
@@ -978,4 +980,50 @@ body[data-mirror="on"] .home-back-pill {
 .preview-toast.show {
   opacity: 1;
   transform: translate3d(-50%, 0, 0);
+}
+
+/* 窄屏保留完整日历和设置项，镜像切换时两边预留相同空间。 */
+.liquid-dock { max-height: calc(100vh - 84px); }
+.dock-bar { flex-shrink: 0; }
+.dock-drawer { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+@media (max-width: 910px), (max-height: 650px) {
+  .glass-panel {
+    --margin-x: min(50%, calc(163px * var(--panel-scale) + 12px));
+    left: clamp(var(--margin-x), var(--panel-x), calc(100% - var(--margin-x)));
+    max-width: calc(100vw - 22px);
+  }
+  .panel-inner { max-height: calc(100vh - 154px); overflow-y: auto; scrollbar-width: thin; }
+  .panel-inner > * { flex-shrink: 0; }
+}
+@media (max-width: 530px) {
+  .liquid-dock { bottom: 10px; max-height: calc(100vh - 71px); }
+  .dock-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    border-radius: 23px;
+  }
+  .dock-sep { display: none; }
+  .dock-btn { justify-content: center; padding: 6px 8px; }
+  .dock-drawer { width: 94vw; padding: 12px; }
+  .ctrl-row { grid-template-columns: 62px minmax(0, 1fr); gap: 5px; }
+  .ctrl-slider-row { grid-template-columns: 62px minmax(0, 1fr) 38px; }
+  #row-video-audio { grid-template-columns: 62px 28px minmax(0, 1fr) 38px; }
+  .ctrl-toggles { grid-template-columns: repeat(2, 1fr); }
+  .seg-btn { padding: 5px 2px; }
+  .status-badges { top: 12px; right: 10px; gap: 4px; }
+  body[data-mirror="on"] .status-badges { left: 10px; }
+  .badge-pill { font-size: 10.5px; padding: 5px 7px; gap: 4px; }
+  .badge-mono { font-size: 10px; }
+  .preview-toast { width: max-content; bottom: 104px; white-space: normal; text-align: center; }
+  .home-back-pill { top: 12px; left: 10px; padding: 5px 9px; font-size: 11px; }
+  body[data-mirror="on"] .home-back-pill { right: 10px; }
+  .glass-panel { top: min(var(--panel-y), 47%); }
+  .panel-inner { text-shadow: 0 1px 3px rgba(8, 6, 20, 0.9); }
+  .panel-inner { max-height: calc(100vh - 175px); padding: 15px; gap: 5px; }
+}
+@media (max-height: 650px) {
+  .panel-inner { padding-block: 12px; gap: 4px; }
+  .widget-calendar { margin-top: 1px; padding-block: 7px; }
+  .cal-header { margin-bottom: 4px; }
 }

@@ -195,7 +195,6 @@ body[data-motion="static"] .bg-video {
     radial-gradient(60% 50% at 72% 18%, rgba(var(--secondary-rgb), 0.13), transparent 65%),
     radial-gradient(55% 48% at 28% 82%, rgba(var(--accent-rgb), 0.14), transparent 68%);
   opacity: 0.72;
-  will-change: opacity;
 }
 
 .fx-canvas {
@@ -274,7 +273,8 @@ body[data-polish="off"] .vignette-layer {
   left: var(--widget-x);
   top: var(--widget-y);
   min-width: 280px;
-  max-width: min(520px, 42vw);
+  width: max-content;
+  max-width: min(520px, max(380px, 42vw));
   padding-left: 18px;
   display: flex;
   flex-direction: column;
@@ -574,12 +574,16 @@ body[data-quality="eco"] .widget-audio-wrap {
 
 .astrolabe-spin-slow {
   will-change: transform;
-  animation: kimiOrbitSpin 104s steps(1440, end) infinite;
+  animation: kimiOrbitSpin 104s steps(var(--orbit-steps, 1440), end) infinite;
 }
 
 .astrolabe-spin-rev {
   will-change: transform;
-  animation: kimiOrbitSpinRev 72s steps(1020, end) infinite;
+  animation: kimiOrbitSpinRev 72s steps(var(--reverse-steps, 1020), end) infinite;
+}
+
+body[data-suspended="true"] .astrolabe-layer {
+  animation-play-state: paused;
 }
 
 @keyframes kimiOrbitSpin {
@@ -966,15 +970,7 @@ body[data-quality="eco"] .kimi-astrolabe {
 }
 
 @media (max-width: 720px) {
-  .widget-root {
-    left: 50%;
-    top: 42%;
-    max-width: calc(100vw - 40px);
-  }
-
   .kimi-astrolabe {
-    left: 50%;
-    top: 42%;
     width: min(360px, 86vw);
     height: min(360px, 86vw);
   }

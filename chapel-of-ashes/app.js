@@ -1,4 +1,4 @@
-/* 灰烬礼拜堂｜天使在无人的教堂歌唱 — v0.2.0 核心舞台 + 7 首圣歌 + 10 款巴洛克×哥特音频频谱
+/* 灰烬礼拜堂｜天使在无人的教堂歌唱 — v1.6.0 核心舞台 + 7 首圣歌 + 10 款巴洛克×哥特音频频谱
  * (GPL-3.0-or-later)
  *
  * 严格遵守 CEF / Wallpaper Engine file:// 安全规范：
@@ -59,6 +59,7 @@
   ];
 
   const state = {
+    backgroundVideo: true,
     qualityMode: 'ultra',          // ultra | balanced | eco
     veilOpacity: 0,
     musicMode: 'playlist_all',     // playlist_all | single_1..single_7 | off
@@ -113,7 +114,7 @@
     feathersEnabled: true,
 
     paused: false,
-    fpsLimit: 60
+    fpsLimit: 120
   };
 
   const root = document.documentElement;
@@ -172,6 +173,12 @@
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  function setFrameRate(value) {
+    const hz = Number(value);
+    if (!Number.isFinite(hz) || hz <= 0) return;
+    const limit = clamp(hz, 1, 240);
+    if (limit !== state.fpsLimit) { state.fpsLimit = limit; nextFrameMs = 0; }
+  }
   function parseWeColor(val, fallback) {
     if (typeof val !== 'string') return fallback;
     const p = val.trim().split(/\s+/).map(Number);
@@ -185,14 +192,66 @@
   let rigH = vh;
   let rigOffX = 0;
   let rigOffY = 0;
-  let dpr = 1;
+
+  // Scale the stroke bounds by the largest permitted gain. Keep all coordinates
+  // in CSS pixels so cropping never shifts the artwork or audio spectrum.
+  function spectrumBounds() {
+    const scale = clamp(state.vizScale, 60, 150) / 100;
+    const y = vh * clamp(state.vizY, 70, 97) / 100;
+    const a = 1.4 * vh * scale;
+    let stroke = 10;
+    let cx = vw / 2, cy = y, rx = cx, up = y, down = vh - y;
+    switch (state.vizStyle) {
+      case 'chapel_silk_wave':
+        rx = vw * scale * 0.29; up = down = 0.042 * a;
+        break;
+      case 'twin_choir_ribbons':
+        rx = vw * scale * 0.31; up = down = 0.044 * a;
+        break;
+      case 'cathedral_organ_pipes':
+        stroke = Math.max(10, vw * scale * 0.002 + 3);
+        rx = vw * 0.26 * scale; up = 0.095 * a + 9; down = 2;
+        break;
+      case 'broken_halo_ring':
+        cx = rigOffX + rigW * 0.585; cy = rigOffY + rigH * 0.26;
+        rx = up = down = rigH * scale * (0.215 + 1.4 * 0.055) + 4;
+        break;
+      case 'gothic_arch_arc':
+        rx = vw * 0.29 * scale + a * 0.052;
+        cy += vh * 0.078 * scale * 0.22;
+        up = vh * 0.078 * scale + 16 + a * 0.052; down = 0;
+        break;
+      case 'ash_mirror_spectrum':
+        stroke = Math.max(10, vw * scale * 0.002 + 3);
+        rx = vw * 0.28 * scale; up = down = 0.044 * a;
+        break;
+      case 'rose_window_mandala':
+        cy -= vh * 0.055;
+        rx = up = down = vh * scale * (0.084 + 1.4 * 0.032);
+        break;
+      case 'vesper_minimal_dots':
+        rx = vw * 0.28 * scale + 18; up = a * 0.052 + 18; down = 18;
+        break;
+      case 'baroque_wave_veil':
+        cy = vh; up = vh * 0.012 + a * 0.082 + 5; down = 0;
+        break;
+      case 'dual_side_columns':
+        cy = vh / 2; up = down = vh * 0.36;
+        break;
+    }
+    const left = Math.max(0, Math.floor(cx - rx - stroke));
+    const top = Math.max(0, Math.floor(cy - up - stroke));
+    const width = Math.max(1, Math.min(vw, Math.ceil(cx + rx + stroke)) - left);
+    const height = Math.max(1, Math.min(vh, Math.ceil(cy + down + stroke)) - top);
+    return { left, top, width, height };
+  }
 
   let frameId = 0, silkIdle = false;
   function resizeStage() {
     silkIdle = false;
     scheduleFrame();
-    vw = window.innerWidth;
-    vh = window.innerHeight;
+    vw = Math.max(1, window.innerWidth);
+    vh = Math.max(1, window.innerHeight);
     if (vw / Math.max(1, vh) >= ANCHOR_ASPECT) {
       rigW = vw;
       rigH = vw / ANCHOR_ASPECT;
@@ -205,39 +264,38 @@
     root.style.setProperty('--rig-w', `${rigW.toFixed(1)}px`);
     root.style.setProperty('--rig-h', `${rigH.toFixed(1)}px`);
 
-    dpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'ultra' ? 2.0 : 1.0);
+    const dpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'ultra' ? 2 : 1);
     const active = state.qualityMode !== 'eco';
     const vizOn = active && state.vizEnabled;
     const birdsOn = active && state.doveMode !== 'off';
-    // Only allocate the silk line's visible bounds, including glow and peak amplitude.
-    const silk = state.vizStyle === 'chapel_silk_wave';
-    const scale = clamp(state.vizScale, 60, 150) / 100;
-    const y = vh * clamp(state.vizY, 70, 97) / 100;
-    const pad = 10 + vh * 0.042 * scale * 1.4;
-    const left = silk ? Math.max(0, Math.floor(vw * (0.5 - 0.29 * scale) - 10)) : 0;
-    const top = silk ? Math.max(0, Math.floor(y - pad)) : 0;
-    const width = vw - 2 * left;
-    const height = silk ? Math.min(vh, Math.ceil(y + pad)) - top : vh;
+    const { left, top, width, height } = spectrumBounds();
     Object.assign(vizCanvas.style, {
       display: vizOn ? 'block' : 'none', left: left + 'px', top: top + 'px',
       width: width + 'px', height: height + 'px'
     });
-    doveCanvas.style.display = birdsOn ? 'block' : 'none';
-    const cw = vizOn ? Math.max(1, Math.round(width * dpr)) : 1;
-    const ch = vizOn ? Math.max(1, Math.round(height * dpr)) : 1;
+    const vizDpr = Math.min(dpr, Math.sqrt(3840 * 2160 / (width * height)));
+    const cw = vizOn ? Math.max(1, Math.round(width * vizDpr)) : 1;
+    const ch = vizOn ? Math.max(1, Math.round(height * vizDpr)) : 1;
     if (vizCanvas.width !== cw || vizCanvas.height !== ch) {
       vizCanvas.width = cw;
       vizCanvas.height = ch;
     }
-    vizCtx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
+    vizCtx.setTransform(cw / width, 0, 0, ch / height, -left * cw / width, -top * ch / height);
 
-    const rw = birdsOn ? Math.max(1, Math.round(rigW * dpr)) : 1;
-    const rh = birdsOn ? Math.max(1, Math.round(rigH * dpr)) : 1;
+    // The 16:9 video rig can extend well beyond a 3:2 / portrait screen.
+    // Preserve its coordinates, but only allocate the visible portion.
+    Object.assign(doveCanvas.style, {
+      display: birdsOn ? 'block' : 'none', left: -rigOffX + 'px', top: -rigOffY + 'px',
+      width: vw + 'px', height: vh + 'px'
+    });
+    const birdDpr = Math.min(dpr, Math.sqrt(3840 * 2160 / (vw * vh)));
+    const rw = birdsOn ? Math.max(1, Math.round(vw * birdDpr)) : 1;
+    const rh = birdsOn ? Math.max(1, Math.round(vh * birdDpr)) : 1;
     if (doveCanvas.width !== rw || doveCanvas.height !== rh) {
       doveCanvas.width = rw;
       doveCanvas.height = rh;
     }
-    doveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    doveCtx.setTransform(rw / vw, 0, 0, rh / vh, rigOffX * rw / vw, rigOffY * rh / vh);
   }
   window.addEventListener('resize', resizeStage);
 
@@ -303,6 +361,8 @@
 
   // 动态飞鸽队列：4 帧真实振翅平滑跨帧混合，沿柔和弧线从左下飞入、穿越斜射光束飞向右上方
   const dynamicDoves = [];
+  const cycleKeys = ['flap0', 'flap1', 'flap2', 'flap1'];
+  let depthDirty = false;
   const feathers = [];
   const motes = [];
   let staticPillarY = 0.39;
@@ -344,6 +404,7 @@
   }
 
   function ensureDoveFlock(targetCount) {
+    if (targetCount === dynamicDoves.length && !depthDirty) return;
     while (dynamicDoves.length < targetCount) {
       const prog = dynamicDoves.length < 3 ? 0.18 + dynamicDoves.length * 0.25 : -Math.random() * 0.45;
       dynamicDoves.push(makeDynamicDove(prog));
@@ -351,6 +412,8 @@
     if (dynamicDoves.length > targetCount) {
       dynamicDoves.length = targetCount;
     }
+    dynamicDoves.sort((a, b) => a.depth - b.depth);
+    depthDirty = false;
   }
 
   // 极缓慢失重飘荡的圣羽（仅 5 片环境飘羽，告别雨滴坠落感）
@@ -377,6 +440,9 @@
     const aspect = imgA.naturalWidth / imgA.naturalHeight;
     const dw = drawH * aspect;
     const dh = drawH;
+    const margin = Math.max(dw, dh) * 1.05;
+    if (cx + rigOffX < -margin || cx + rigOffX > vw + margin ||
+        cy + rigOffY < -margin || cy + rigOffY > vh + margin) return;
     const halo = useCoolHalo ? doveHaloCool : doveHaloWarm;
 
     doveCtx.save();
@@ -395,12 +461,13 @@
     doveCtx.scale(scaleX, scaleY);
 
     // 通道 2：真实振翅平滑跨帧混合（彻底告别单图生硬压扁感）
+    if (!imgB || !imgB.complete || !imgB.naturalWidth) blendB = 0;
     const aMain = clamp(alpha * (1 - blendB), 0, 1);
     if (aMain > 0.01) {
       doveCtx.globalAlpha = aMain;
       doveCtx.drawImage(imgA, -dw * 0.5, -dh * 0.5, dw, dh);
     }
-    if (imgB && imgB.complete && imgB.naturalWidth > 0 && blendB > 0.02) {
+    if (blendB > 0.02) {
       const aspectB = imgB.naturalWidth / imgB.naturalHeight;
       const dwB = drawH * aspectB;
       doveCtx.globalAlpha = clamp(alpha * blendB, 0, 1);
@@ -411,7 +478,9 @@
     if (glowAmt > 0.1) {
       doveCtx.globalCompositeOperation = 'screen';
       doveCtx.globalAlpha = clamp(alpha * glowAmt * 0.18, 0, 0.30);
-      doveCtx.drawImage(imgA, -dw * 0.51, -dh * 0.51, dw * 1.02, dh * 1.02);
+      const lit = blendB > 0.5 ? imgB : imgA;
+      const litW = drawH * lit.naturalWidth / lit.naturalHeight;
+      doveCtx.drawImage(lit, -litW * 0.5, -dh * 0.5, litW, dh);
     }
 
     doveCtx.restore();
@@ -448,7 +517,7 @@
         (loreExternalBox && !loreExternalBox.classList.contains('hidden'))
       );
       const desiredY = !rightBusy ? 0.39 : (state.loreDisplayMode === 'chapter_scroll' ? 0.64 : 0.56);
-      staticPillarY = lerp(staticPillarY, desiredY, clamp(dt * 3.0, 0.02, 0.25));
+      staticPillarY = lerp(staticPillarY, desiredY, 1 - Math.exp(-dt * 3));
       for (const d of STATIC_DOVES) {
         const img = doveSprites[d.key];
         const py = (d.id === 'ur_pillar' ? staticPillarY : d.y) * rigH + Math.sin(tSec * 0.68 + d.phase) * rigH * 0.0045;
@@ -471,13 +540,11 @@
         : clamp(Math.round(state.doveDensity), 1, 10);
       ensureDoveFlock(count);
       const speedMul = clamp(state.doveSpeed, 40, 180) / 100;
-      const cycleKeys = ['flap0', 'flap1', 'flap2', 'flap1'];
-
-      const sorted = dynamicDoves.slice().sort((a, b) => a.depth - b.depth);
-      for (const dv of sorted) {
+      for (const dv of dynamicDoves) {
         dv.t += (dt * speedMul) / dv.dur;
         if (dv.t > 1.08) {
           Object.assign(dv, makeDynamicDove(-0.08 - Math.random() * 0.16));
+          depthDirty = true;
           continue;
         }
         if (dv.t < 0) continue;
@@ -496,8 +563,9 @@
         const scaledP = phasePos * 4;
         const iA = Math.floor(scaledP) % 4;
         const iB = (iA + 1) % 4;
-        const frac = scaledP - Math.floor(scaledP);
-        // smoothstep 让过渡极度丝滑
+        // Shorten the overlap of adjacent wing poses on slow displays.
+        const phase = scaledP - Math.floor(scaledP);
+        const frac = state.fpsLimit <= 24 ? clamp((phase - 0.32) / 0.36, 0, 1) : phase;
         const blend = frac * frac * (3 - 2 * frac);
 
         const liftY = Math.sin(phasePos * Math.PI * 2) * rigH * 0.0068 * (0.6 + dv.depth * 0.5);
@@ -535,7 +603,7 @@
     }
 
     // 3. 少量极缓慢失重飘荡的圣羽
-    if (state.feathersEnabled && doveSprites.feather && doveSprites.feather.complete) {
+    if (state.feathersEnabled && doveSprites.feather && doveSprites.feather.naturalWidth) {
       const fImg = doveSprites.feather;
       const fAspect = fImg.naturalWidth / Math.max(1, fImg.naturalHeight);
       for (let i = feathers.length - 1; i >= 0; i--) {
@@ -598,8 +666,9 @@
     const liveFresh = audioHasSignal && (performance.now() - lastAudioMs < 900);
     // 浏览器预览或音频全零但音乐正在播放时，采用克制的巴洛克弦乐包络模拟
     const useSim = !liveFresh && (!IN_WE || (state.musicMode !== 'off' && !audio.paused));
-    const atk = clamp(dt * 18, 0.05, 0.55);
-    const rel = clamp(dt * 6.5, 0.02, 0.35);
+    const atk = 1 - Math.exp(-dt * 21.4);
+    const rel = 1 - Math.exp(-dt * 6.88);
+    const swell = useSim ? 0.65 + 0.35 * Math.sin(tSec * 0.42) : 0;
 
     for (let i = 0; i < 64; i++) {
       let target = 0;
@@ -613,7 +682,6 @@
           0.32 * Math.pow(Math.sin(tSec * 1.25 - u * 5.2) * 0.5 + 0.5, 1.8) +
           0.26 * Math.pow(Math.sin(tSec * 2.15 + u * 8.4) * 0.5 + 0.5, 2.1) +
           0.18 * Math.pow(Math.sin(tSec * 0.72 + u * 2.7) * 0.5 + 0.5, 1.5);
-        const swell = 0.65 + 0.35 * Math.sin(tSec * 0.42);
         const roll = 1.0 - 0.55 * Math.pow(u, 1.2);
         target = clamp(choir * swell * roll * sens, 0, 1.0);
       }
@@ -1435,14 +1503,38 @@
     });
   }
 
-  function applySettings() {
-    body.dataset.quality = state.qualityMode;
-    root.style.setProperty('--veil-alpha', (clamp(state.veilOpacity, 0, 50) / 100).toFixed(3));
-    if (state.qualityMode === 'eco' || state.paused || document.hidden) {
+  // Poster mode keeps the independent bird, audio and spectrum layers.
+  // No video request is issued until the user selects a moving backdrop.
+  function syncBackground() {
+    const video = state.backgroundVideo && state.qualityMode !== 'eco';
+    body.dataset.motion = video ? 'video' : 'static';
+    bgVideo.classList.toggle('hidden', !video);
+    const toggle = document.getElementById('pv-video');
+    if (toggle) { toggle.checked = state.backgroundVideo; toggle.disabled = state.qualityMode === 'eco'; }
+    if (!video) {
+      bgVideo.pause();
+      if (bgVideo.hasAttribute('src')) {
+        bgVideo.removeAttribute('src');
+        bgVideo.load();
+      }
+    } else if (state.paused || document.hidden) {
       bgVideo.pause();
     } else {
-      bgVideo.play().catch(() => {});
+      if (!bgVideo.hasAttribute('src')) bgVideo.src = bgVideo.dataset.src;
+      if (bgVideo.paused) bgVideo.play().catch(() => {});
     }
+  }
+  bgVideo.addEventListener('error', () => {
+    if (!bgVideo.hasAttribute('src')) return;
+    state.backgroundVideo = false;
+    syncBackground();
+  });
+
+  function applySettings() {
+    if (body.dataset.quality !== state.qualityMode) nextFrameMs = 0;
+    body.dataset.quality = state.qualityMode;
+    root.style.setProperty('--veil-alpha', (clamp(state.veilOpacity, 0, 50) / 100).toFixed(3));
+    syncBackground();
     resizeStage();
     updateTrackTitleUI(true);
     updateLoreUI(true);
@@ -1524,21 +1616,21 @@
       bgVideo.pause();
       fadeVolumeTo(0);
     } else {
-      lastFrameMs = performance.now();
-      nextFrameMs = 0;
+      lastFrameMs = nextFrameMs = 0;
       applySettings();
     }
   }
 
   window.wallpaperPropertyListener = {
     applyGeneralProperties(props) {
-      if (props.fps) state.fpsLimit = clamp(Number(props.fps) || 60, 15, 144);
+      setFrameRate(props && props.fps);
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
       syncSuspension();
     },
     applyUserProperties(p) {
+      if (p.background_video) state.backgroundVideo = Boolean(p.background_video.value);
       if (p.quality_mode) state.qualityMode = p.quality_mode.value;
       if (p.veil_opacity) state.veilOpacity = Number(p.veil_opacity.value);
       if (p.music_mode) { state.musicMode = p.music_mode.value; if (state.musicMode !== 'off') state.userPausedBuiltin = false; }
@@ -1585,15 +1677,19 @@
 
   document.addEventListener('visibilitychange', syncSuspension);
 
-  let lastFrameMs = performance.now(), nextFrameMs = 0;
+  let lastFrameMs = 0, nextFrameMs = 0, sceneTime = 0;
   function wakeSpectrum() {
     silkIdle = false;
     scheduleFrame();
   }
   audio.addEventListener('playing', wakeSpectrum);
   function scheduleFrame() {
-    if (!frameId && !state.paused && !document.hidden && state.qualityMode !== 'eco' &&
-        ((state.vizEnabled && !silkIdle) || state.doveMode !== 'off')) frameId = requestAnimationFrame(loop);
+    const active = !state.paused && !document.hidden && state.qualityMode !== 'eco' &&
+      ((state.vizEnabled && !silkIdle) || state.doveMode !== 'off');
+    if (!active) {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = lastFrameMs = nextFrameMs = 0;
+    } else if (!frameId) frameId = requestAnimationFrame(loop);
   }
   function loop(nowMs) {
     frameId = 0;
@@ -1601,13 +1697,13 @@
     if (!frameId) return;
     const targetFps = state.qualityMode === 'balanced' ? Math.min(30, state.fpsLimit) : state.fpsLimit;
     const minInterval = 1000 / Math.max(1, targetFps);
-    const elapsed = nowMs - lastFrameMs;
     // Preserve fractional frame time on displays such as 120/144 Hz.
     if (nowMs + 0.5 < nextFrameMs) return;
-    nextFrameMs = (nowMs - nextFrameMs >= minInterval ? nowMs : nextFrameMs) + minInterval;
-    const dt = clamp(elapsed / 1000, 0.004, 0.066);
+    nextFrameMs = (!nextFrameMs || nowMs - nextFrameMs >= minInterval ? nowMs : nextFrameMs) + minInterval;
+    // Bound stalls without making intentional 1–15 Hz playback run in slow motion.
+    const dt = lastFrameMs ? clamp((nowMs - lastFrameMs) * 0.001, 0, Math.max(0.25, 1.25 / targetFps)) : 1 / 60;
     lastFrameMs = nowMs;
-    const tSec = nowMs * 0.001;
+    const tSec = sceneTime += dt;
 
     renderDoves(tSec, dt);
     if (!state.vizEnabled) return;
@@ -1624,6 +1720,10 @@
   // URL 预览参数（便于实机多场景截图验收与快速分享）
   function applyUrlPreviewParams() {
     const qs = new URLSearchParams(window.location.search);
+    setFrameRate(qs.get('fps'));
+    if (qs.get('motion') === 'static') state.backgroundVideo = false;
+    const quality = qs.get('quality');
+    if (['ultra', 'balanced', 'eco'].includes(quality)) state.qualityMode = quality;
     if (qs.has('viz')) {
       const v = qs.get('viz');
       if (v === 'off') state.vizEnabled = false;
@@ -1692,6 +1792,7 @@
     const selLorePos = document.getElementById('pv-lore-pos');
     const selBg = document.getElementById('pv-backdrop');
     const selDove = document.getElementById('pv-dove');
+    const chkVideo = document.getElementById('pv-video');
     const chkFeathers = document.getElementById('pv-feathers');
     const chkChfx = document.getElementById('pv-chfx');
     const chkSimExt = document.getElementById('pv-sim-ext');
@@ -1732,6 +1833,7 @@
     if (selLorePos) selLorePos.addEventListener('change', () => { state.lorePosition = selLorePos.value; applySettings(); });
     selBg.addEventListener('change', () => { state.loreBackdrop = selBg.value; applySettings(); });
     selDove.addEventListener('change', () => { state.doveMode = selDove.value; applySettings(); });
+    if (chkVideo) chkVideo.addEventListener('change', () => { state.backgroundVideo = chkVideo.checked; syncBackground(); });
     chkFeathers.addEventListener('change', () => { state.feathersEnabled = chkFeathers.checked; applySettings(); });
     chkChfx.addEventListener('change', () => { state.chapterAtmosphere = chkChfx.checked; applySettings(); });
     if (chkSimExt) chkSimExt.addEventListener('change', () => { state.simExternal = chkSimExt.checked; applySettings(); });

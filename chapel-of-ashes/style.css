@@ -781,7 +781,11 @@ body.has-clock .lore-panel[data-pos="left"] {
 }
 
 .preview-drawer {
-  width: 268px;
+  width: min(296px, calc(100vw - 40px));
+  max-height: calc(100vh - 78px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 12px 13px;
   border-radius: 14px;
   border: 1px solid rgba(244, 224, 184, 0.24);
@@ -947,3 +951,48 @@ body[data-chapter-fx="on"][data-chapter="2"] .rig-ambient {
 }
 body.suspended .lore-ext-dot.playing,
 body[data-quality="eco"] .lore-ext-dot.playing { animation-play-state: paused; }
+
+body:has(.preview-ui:not(.hidden)) .clock-widget { top: max(60px, 5.2%); }
+body:has(.preview-ui:not(.hidden)) .lore-panel[data-pos="left"] { top: max(60px, 6.8%); }
+body.has-clock:has(.preview-ui:not(.hidden)) .lore-panel[data-pos="left"] { top: max(123px, 15.5%); }
+
+/* 窄屏让出顶部入口与播放按钮。较长的章节和播放列表仍可完整滚动。 */
+@media (max-width: 600px) {
+  .lore-panel {
+    top: max(60px, 6.8%);
+    max-width: 93.8vw;
+    max-height: calc(100vh - 238px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .lore-panel[data-backdrop="none"] .lore-epigraph,
+  .lore-panel[data-backdrop="none"] .lore-single-verse {
+    text-shadow: 0 1px 2px #16120e, 0 0 6px #16120e, 0 0 15px #16120e;
+  }
+  .clock-widget { top: max(60px, 5.2%); }
+  body.has-clock .lore-panel {
+    top: max(123px, 15.5%);
+    max-height: max(70px, calc(100vh - 301px));
+  }
+  .chapel-dock { right: 12px; bottom: 12px; }
+  .dock-drawer { width: min(348px, calc(100vw - 24px)); }
+  .track-title-layer {
+    top: min(var(--title-y), calc(100% - 56px));
+    width: max-content;
+    max-width: 92vw;
+    padding: 8px 10px;
+  }
+  .track-title-main, .track-title-sub { max-width: 83vw; }
+  .track-title-num { font-size: 11.5px; letter-spacing: 0.18em; }
+  .pv-row { grid-template-columns: 62px minmax(0, 1fr); }
+}
+@media (max-height: 500px) {
+  .dock-drawer { max-height: calc(100vh - 100px); }
+  .lore-panel { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; }
+  .epigraph-quote { font-size: 14px; }
+  .epigraph-desc { margin-top: 3px; line-height: 1.4; }
+  .lore-rule { margin-block: 6px; }
+  .lore-chapter-head { margin-bottom: 3px; }
+  .track-title-main { font-size: 19px; }
+  .track-title-sub { font-size: 12px; }
+}

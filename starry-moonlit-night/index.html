@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-quality="ultra" data-motion="realtime" data-glass="full_calendar" data-dock="always" data-mirror="off" data-intro="playing">
-  <main id="stage" class="stage" aria-label="星月夜 液态玻璃 4K 原生实时微动主题壁纸">
-    <!-- 纯静态 4K 无损底图（也是 WebGL 首帧无缝兜底，绝不对其使用 filter / backdrop-filter） -->
+  <main id="stage" class="stage" aria-label="星月夜 液态玻璃 实时微动预览">
+    <!-- 1920×1080 预览底图（也是 WebGL 首帧无缝兜底，绝不对其使用 filter / backdrop-filter） -->
     <img
       id="static-img"
       class="bg-layer static-img"
@@ -22,8 +22,9 @@
 
     <!-- 在线预览模式不包含大型 MP4/WebM 视频，已移除按需视频节点以避免无效请求 -->
 
-    <!-- 合并后的单层轻量叠加画布（星屑粒子 + 音频频谱 + 点击涟漪，dpr <= 1.0 极低填充开销） -->
+    <!-- 星屑与涟漪全屏绘制，频谱按可见区域和显示密度独立绘制 -->
     <canvas id="overlay-canvas" class="overlay-canvas" aria-hidden="true"></canvas>
+    <canvas id="spectrum-canvas" class="overlay-canvas" width="1" height="1" aria-hidden="true"></canvas>
 
     <!-- 电影暗角与护眼压暗（纯静态 Alpha 渐变） -->
     <div id="vignette-layer" class="vignette-layer" aria-hidden="true"></div>
@@ -42,7 +43,7 @@
         <span id="mode-badge-text" class="badge-text">星月夜 · 实时微动预览</span>
       </div>
       <div id="fps-badge" class="badge-pill liquid-glass-pill hidden">
-        <span id="fps-value" class="badge-mono">60 FPS</span>
+        <span id="fps-value" class="badge-mono">— FPS</span>
       </div>
     </div>
 
@@ -137,15 +138,16 @@
         <div class="drawer-grid">
           <div class="ctrl-row">
             <span class="ctrl-label">渲染引擎</span>
-            <div class="seg-group seg-3">
+            <div class="seg-group seg-4 motion-options">
               <button type="button" data-action="motion" data-val="realtime" class="seg-btn active">实时微动</button>
               <button type="button" data-action="motion" data-val="static" class="seg-btn">静态预览</button>
-              <button type="button" data-action="motion" data-val="video" class="seg-btn seg-btn-preview-disabled" aria-disabled="true" title="轻量视频模式仅完整主题包支持">完整包支持</button>
+              <button type="button" data-action="motion" data-val="poster" class="seg-btn" title="固定底图，保留时钟和频谱。无声时频谱休眠">静帧频谱</button>
+              <button type="button" data-action="motion" data-val="video" class="seg-btn seg-btn-preview-disabled" aria-disabled="true" title="轻量视频模式仅完整主题包支持">视频仅限完整包</button>
             </div>
           </div>
 
           <div class="ctrl-row">
-            <span class="ctrl-label">4张无损静帧</span>
+            <span class="ctrl-label">4 张静帧</span>
             <div class="seg-group seg-4">
               <button type="button" data-action="static" data-val="moon_gaze" class="seg-btn active">执月</button>
               <button type="button" data-action="static" data-val="moon_blink" class="seg-btn">闭目</button>
@@ -220,7 +222,7 @@
 
       <div class="dock-bar liquid-glass-pill" data-glint="true">
         <div class="glass-specular" aria-hidden="true"></div>
-        <button id="dock-motion" type="button" class="dock-btn active" title="切换 实时微动 / 静态预览">
+        <button id="dock-motion" type="button" class="dock-btn active" title="切换实时微动、静态预览和静帧频谱">
           <span class="dock-icon">◈</span>
           <span id="dock-motion-label" class="dock-label">实时</span>
         </button>
@@ -251,5 +253,17 @@
   </main>
 
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            motion_mode: { value: "poster" },
+            mouse_parallax: { value: false },
+            audio_bar_style: { value: "minimal_line" }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

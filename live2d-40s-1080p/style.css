@@ -50,16 +50,16 @@ body {
 .parallax-frame {
   position: absolute;
   inset: 0;
-  perspective: 1450px;
+  perspective: max(1450px, 110vw, 110vh);
   perspective-origin: 50% 48%;
   overflow: hidden;
 }
 
 .artwork-wrap {
   position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
   transform-style: preserve-3d;
   will-change: transform;
   transform: translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) scale(1.03);
@@ -500,3 +500,8 @@ body {
 .loop { position: absolute; inset: 0; visibility: hidden; }
 .playing .loop { visibility: visible; }
 .paused * { animation-play-state: paused !important; }
+
+.light-preview .artwork-shimmer,
+.low-rate .artwork-shimmer { animation: none; opacity: 0.52; }
+.light-preview .artwork,
+.low-rate .artwork { filter: none; }

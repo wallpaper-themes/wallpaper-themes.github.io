@@ -238,5 +238,15 @@
   </div>
 
   <script src="./app.js" defer></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            camera_motion: { value: false }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

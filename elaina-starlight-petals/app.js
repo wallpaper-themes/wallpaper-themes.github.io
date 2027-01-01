@@ -1,7 +1,7 @@
 /* 伊蕾娜 · 无言之屏 — Wallpaper Engine Runtime (GPL-3.0-or-later)
  * Zero-Readback GPU optimized Wallpaper Engine web wallpaper.
  * Features:
- *  - 4K 60FPS seamless looping video + 3 lossless 4K WebP static presets
+ *  - Static presets and optional native video, independent of effect cadence
  *  - 5 weather systems: sunny (petals), rain, rainstorm (lightning), snow, fog
  *  - 12 HiDPI high-contrast audio visualizer styles (voice/speech-weighted FFT response)
  *  - Embedded mini audio bar + reactive star-ring halo + component audio bounce
@@ -206,7 +206,7 @@
     simAudio: !IN_WALLPAPER_ENGINE,
 
     paused: false,
-    fpsLimit: 60
+    fpsLimit: 120
   };
 
   function clamp(v, min, max) {
@@ -266,10 +266,21 @@
   const smoothBins = new Float32Array(NUM_BARS);
   const peakBins = new Float32Array(NUM_BARS);
   const rawBins = new Float32Array(NUM_BARS);
-  let lastWeAudioTs = 0;
+  let lastWeAudioTs = -Infinity;
   let audioEnergy = 0;
   let vocalEnergy = 0;
   let simPhase = 0;
+
+  // Precompute the fixed spectral weights once. The incoming sample rate
+  // and display refresh rate are independent.
+  const audioBands = Array.from({ length: NUM_BARS }, (_, i) => {
+    const n = i / (NUM_BARS - 1);
+    return {
+      n, position: Math.pow(n, 1.45),
+      voice: 1 + 0.55 * Math.exp(-Math.pow((n - 0.32) / 0.24, 2)),
+      bass: 0.55 * Math.exp(-n * 5.2)
+    };
+  });
 
   function ingestWeAudio(arr) {
     if (state.paused || document.hidden || !arr || arr.length < 64) return;
@@ -277,8 +288,7 @@
     const half = Math.min(64, Math.floor(arr.length / 2));
     for (let i = 0; i < NUM_BARS; i++) {
       // Logarithmic-ish mapping emphasizing speech range (200Hz - 3.6kHz)
-      const norm = i / (NUM_BARS - 1);
-      const binPos = Math.pow(norm, 1.45) * (half - 1);
+      const binPos = audioBands[i].position * (half - 1);
       const b0 = Math.floor(binPos);
       const b1 = Math.min(half - 1, b0 + 1);
       const frac = binPos - b0;
@@ -286,7 +296,7 @@
       const r = arr[half + b0] * (1 - frac) + arr[half + b1] * frac;
       let val = (l + r) * 0.5;
       // Gentle perceptual tilt for voice & mid-high clarity
-      const vocalBoost = 1 + 0.55 * Math.exp(-Math.pow((norm - 0.32) / 0.24, 2));
+      const vocalBoost = audioBands[i].voice;
       val = Math.pow(clamp(val * state.audioBarSensitivity * vocalBoost, 0, 2.2), 0.72);
       // Soft noise gate
       if (val < 0.025) val = 0;
@@ -294,26 +304,30 @@
     }
   }
 
-  function updateAudioEnvelope(dtSec) {
-    const now = performance.now();
+  function updateAudioEnvelope(dtSec, now) {
     const hasLiveAudio = now - lastWeAudioTs < 450;
 
     if (!hasLiveAudio && state.simAudio) {
       simPhase += dtSec * 3.1;
       // Organic simulated speech-and-melody cadence
       const burst = 0.55 + 0.45 * Math.sin(simPhase * 0.62) * Math.sin(simPhase * 1.13);
+      const center1 = 0.28 + 0.08 * Math.sin(simPhase * 0.9);
+      const center2 = 0.62 + 0.07 * Math.cos(simPhase * 1.2);
+      const bassLevel = 0.5 + 0.5 * Math.sin(simPhase * 1.9);
       for (let i = 0; i < NUM_BARS; i++) {
-        const n = i / (NUM_BARS - 1);
-        const formant1 = Math.exp(-Math.pow((n - (0.28 + 0.08 * Math.sin(simPhase * 0.9))) / 0.16, 2));
-        const formant2 = 0.72 * Math.exp(-Math.pow((n - (0.62 + 0.07 * Math.cos(simPhase * 1.2))) / 0.18, 2));
-        const bass = 0.55 * Math.exp(-n * 5.2) * (0.5 + 0.5 * Math.sin(simPhase * 1.9));
+        const n = audioBands[i].n;
+        const formant1 = Math.exp(-Math.pow((n - center1) / 0.16, 2));
+        const formant2 = 0.72 * Math.exp(-Math.pow((n - center2) / 0.18, 2));
+        const bass = audioBands[i].bass * bassLevel;
         const ripple = 0.18 * Math.abs(Math.sin(simPhase * 3.2 + i * 0.58));
         rawBins[i] = clamp((formant1 * 0.72 + formant2 * 0.52 + bass + ripple) * burst * (0.55 + 0.35 * state.audioBarSensitivity), 0, 1.15);
       }
     } else if (!hasLiveAudio) {
-      for (let i = 0; i < NUM_BARS; i++) rawBins[i] = 0;
+      rawBins.fill(0);
     }
 
+    const attack = 1 - Math.pow(0.62, dtSec * 30);
+    const release = 1 - Math.pow(0.89, dtSec * 30);
     let sumAll = 0;
     let sumVocal = 0;
     let vocalCount = 0;
@@ -321,13 +335,9 @@
       const target = rawBins[i];
       const cur = smoothBins[i];
       // Fast attack, smooth poetic decay
-      const rate = target > cur ? 0.38 : 0.11;
+      const rate = target > cur ? attack : release;
       smoothBins[i] = cur + (target - cur) * rate;
-      if (smoothBins[i] > peakBins[i]) {
-        peakBins[i] = smoothBins[i];
-      } else {
-        peakBins[i] = Math.max(0, peakBins[i] - dtSec * 0.42);
-      }
+      peakBins[i] = Math.max(smoothBins[i], peakBins[i] - dtSec * 0.42);
       sumAll += smoothBins[i];
       if (i >= 6 && i <= 28) {
         sumVocal += smoothBins[i];
@@ -406,41 +416,205 @@
     }));
   }
 
+
+  // Share one centre between both halo renderers, the CSS glow and the
+  // canvas bounds. Custom coordinates and scales always win over auto-fit.
+  let haloX = 0, haloY = 0, haloFit = 1, widgetScale = 1;
+  let panelWidth = 300, panelHeight = 300;
+  if (widgetRoot && window.ResizeObserver) {
+    new ResizeObserver(([entry]) => {
+      const box = entry.borderBoxSize && entry.borderBoxSize[0];
+      const w = Math.ceil(box ? box.inlineSize : widgetRoot.offsetWidth);
+      const h = Math.ceil(box ? box.blockSize : widgetRoot.offsetHeight);
+      if (!w || !h || (w === panelWidth && h === panelHeight)) return;
+      panelWidth = w;
+      panelHeight = h;
+      placeWidget();
+    }).observe(widgetRoot);
+  }
+
+  function placeHalo() {
+    const stacked = vw < 1.12 * vh;
+    const cover = state.fitMode === 'cover';
+    const source = vh * 16 / 9;
+    const span = Math.min(vw, vh);
+    let focus = state.focusX;
+    if (stacked && cover && focus === 50) {
+      // Keep the subject at 63.5% of the source centred in a portrait crop.
+      focus = 100 * (source * 0.635 - vw / 2) / (source - vw);
+    }
+    root.style.setProperty('--focus-x', `${clamp(focus, 0, 100)}%`);
+    const shift = cover ? clamp((source - vw) * 0.12, 0, vw * 0.08) : 0;
+    haloX = stacked ? vw / 2 : vw * 0.62 + shift;
+    haloY = vh * (stacked ? 0.31 : 0.43);
+    haloFit = stacked ? Math.min(0.92, vh * 0.64 / span) : 0.92;
+    if (state.audioBarStyle === 'halo_dense' || state.audioBarStyle === 'halo_ring') {
+      if (state.audioBarX !== 62) haloX = vw * clamp(state.audioBarX, 0, 100) / 100;
+      if (state.audioBarY !== 96) haloY = vh * clamp(state.audioBarY, 0, 100) / 100;
+      if (state.audioBarScale !== 100) haloFit = 1;
+    }
+    if (audioHalo) {
+      const size = Math.min(720, 0.67 * span * haloFit) + 'px';
+      Object.assign(audioHalo.style, { left: haloX + 'px', top: haloY + 'px', width: size, height: size });
+    }
+    placeWidget();
+  }
+
+  function placeWidget() {
+    let x = clamp(state.widgetX, 0, 100), y = clamp(state.widgetY, 0, 100);
+    widgetScale = clamp(state.widgetScale, 50, 160) / 100;
+    if (x === 34 && y === 54 && state.widgetScale === 100 && state.widgetZ === 0) {
+      const inset = Math.min(26, Math.min(vw, vh) * 0.05);
+      const radius = 0.456 * haloFit * Math.min(vw, vh);
+      const stacked = vw < 1.12 * vh;
+      const ring = state.audioBarEnabled && state.qualityMode !== 'eco' &&
+        (state.audioBarStyle === 'halo_dense' || state.audioBarStyle === 'halo_ring') &&
+        state.audioBarX === 62 && state.audioBarY === 96 && state.audioBarScale === 100;
+      // Leave room for the lettering at the left of the uncropped picture.
+      const lettering = state.fitMode === 'cover' ? Math.max(0, vw / 2 - 0.364 * Math.max(vw, vh * 16 / 9)) : 0;
+      const left = inset + (ring && !stacked ? lettering : 0);
+      const right = (ring && !stacked ? haloX - radius : vw) - inset;
+      const top = stacked ? vh * 0.31 + radius + inset : inset;
+      const bottom = vh - inset;
+      widgetScale = clamp(Math.min((right - left) / panelWidth, (bottom - top) / panelHeight), 0.3, 1);
+      const halfW = widgetScale * panelWidth / 2, halfH = widgetScale * panelHeight / 2;
+      x = clamp(stacked ? vw / 2 : vw * 0.34, left + halfW, right - halfW) * 100 / vw;
+      y = clamp(stacked ? (top + bottom) / 2 : vh * 0.54, top + halfH, bottom - halfH) * 100 / vh;
+    }
+    root.style.setProperty('--widget-x', `${x}%`);
+    root.style.setProperty('--widget-y', `${y}%`);
+    root.style.setProperty('--widget-scale', widgetScale.toFixed(3));
+  }
+
   let spectrumIdle = false;
   function fitBuffer(canvas, width, height) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
   }
+  // Screen-space bounds cover the maximum signal, peak caps and contrast
+  // strokes. Keep the original world coordinates so changing the resolution
+  // or anchoring a visualizer at an edge never changes its shape.
+  function spectrumBounds(style) {
+    const scale = clamp(state.audioBarScale, 50, 160) / 100;
+    const cx = vw * clamp(state.audioBarX, 0, 100) / 100;
+    const cy = vh * clamp(state.audioBarY, 0, 100) / 100;
+    const span = Math.min(vw, vh) * scale;
+    switch (style) {
+      case 'halo_dense':
+      case 'halo_ring': {
+        const r = 0.456 * span * haloFit + 16;
+        return [haloX - r, haloY - r, haloX + r, haloY + r];
+      }
+      case 'arc_bottom': {
+        const y = cy + span * 0.245 * 0.84;
+        const r = span * 0.42 + 10;
+        return [cx - r, y - r, cx + r, y + 10];
+      }
+      case 'wave_ocean':
+        return [0, vh - 325 * scale - 10, vw, vh];
+      case 'side_left':
+      case 'side_right':
+      case 'dual_sides': {
+        const width = 32 + Math.max(5, 1.15 * Math.min(vw * 0.14, 210) * scale);
+        return style === 'side_right' ? [vw - width, 0, vw, vh] : [0, 0, width, vh];
+      }
+      case 'top_curtain':
+        return [0, 0, vw, 26 + 1.15 * Math.min(vh * 0.16, 170) * scale];
+      case 'bold_blocks': {
+        const half = Math.min(vw * 0.56, 900) * scale / 2 + 8;
+        return [cx - half, cy - 171 * scale - 12, cx + half, cy + 8];
+      }
+      case 'classic_bars': {
+        const half = Math.min(vw * 0.48, 760) * scale / 2 + 8;
+        return [cx - half, cy - 146 * scale - 8, cx + half, cy + 8];
+      }
+      case 'mirror_wave': {
+        const half = Math.min(vw * 0.50, 800) * scale / 2 + 12 * scale + 4;
+        return [cx - half, cy - 90 * scale - 6, cx + half, cy + 90 * scale + 6];
+      }
+      case 'minimal_line': {
+        const half = Math.min(vw * 0.54, 860) * scale / 2 + 8;
+        return [cx - half, cy - 110 * scale - 8, cx + half, cy + 8];
+      }
+      default: return [0, 0, vw, vh];
+    }
+  }
+
+  function fitSpectrum(canvas, ctx, bounds, dpr) {
+    const [left, top, right, bottom] = bounds;
+    const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
+    const w = Math.max(1, Math.min(vw, Math.ceil(right)) - x);
+    const h = Math.max(1, Math.min(vh, Math.ceil(bottom)) - y);
+    const ratio = Math.min(2, dpr, Math.sqrt(3840 * 2160 / (w * h)));
+    const pw = Math.max(1, Math.round(w * ratio)), ph = Math.max(1, Math.round(h * ratio));
+    Object.assign(canvas.style, {
+      display: 'block', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'
+    });
+    fitBuffer(canvas, pw, ph);
+    ctx.setTransform(pw / w, 0, 0, ph / h, -x * pw / w, -y * ph / h);
+  }
+
+  let rightCtx = null;
   function resizeCanvases() {
     spectrumIdle = false;
-    vw = Math.max(1, window.innerWidth);
-    vh = Math.max(1, window.innerHeight);
+    vw = Math.max(1, innerWidth);
+    vh = Math.max(1, innerHeight);
+    placeHalo();
     const eco = state.qualityMode === 'eco';
-    fitBuffer(fxCanvas, eco ? 1 : vw, eco ? 1 : vh);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = window.devicePixelRatio || 1;
+    const ratio = Math.min(dpr, state.qualityMode === 'ultra' ? 2 : 1, Math.sqrt(3840 * 2160 / (vw * vh)));
+    const fw = eco ? 1 : Math.max(1, Math.round(vw * ratio));
+    const fh = eco ? 1 : Math.max(1, Math.round(vh * ratio));
+    fitBuffer(fxCanvas, fw, fh);
+    fxCtx.setTransform(fw / vw, 0, 0, fh / vh, 0, 0);
     const enabled = !eco && state.audioBarEnabled;
-    // Bound both halos by maximum ray length, stroke and contrast padding.
-    const halo = ['halo_dense', 'halo_ring'].includes(state.audioBarStyle);
-    const radius = Math.min(vw, vh) * 0.456 * clamp(state.audioBarScale, 50, 160) / 100 + 16;
-    const x = halo ? Math.max(0, Math.floor(vw * 0.62 - radius)) : 0;
-    const y = halo ? Math.max(0, Math.floor(vh * 0.40 - radius)) : 0;
-    const w = halo ? Math.min(vw, Math.ceil(vw * 0.62 + radius)) - x : vw;
-    const h = halo ? Math.min(vh, Math.ceil(vh * 0.40 + radius)) - y : vh;
-    Object.assign(vizCanvas.style, {
-      display: enabled ? 'block' : 'none', left: x + 'px', top: y + 'px',
-      width: w + 'px', height: h + 'px'
-    });
-    fitBuffer(vizCanvas, enabled ? Math.round(w * dpr) : 1, enabled ? Math.round(h * dpr) : 1);
-    vizCtx.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
-    if (miniCanvas) {
-      fitBuffer(miniCanvas, Math.round(196 * dpr), Math.round(22 * dpr));
-      miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (enabled) {
+      fitSpectrum(vizCanvas, vizCtx, spectrumBounds(state.audioBarStyle), dpr);
+    } else {
+      vizCanvas.style.display = 'none';
+      fitBuffer(vizCanvas, 1, 1);
     }
-    if (eco) {
+
+    // Dual-sided bars only need two narrow strips, not a full desktop.
+    if (enabled && state.audioBarStyle === 'dual_sides') {
+      if (!rightCtx) {
+        const strip = document.createElement('canvas');
+        strip.id = 'viz-right-canvas';
+        strip.className = vizCanvas.className;
+        strip.setAttribute('aria-hidden', 'true');
+        vizCanvas.after(strip);
+        rightCtx = strip.getContext('2d', { alpha: true, desynchronized: true });
+      }
+      fitSpectrum(rightCtx.canvas, rightCtx, spectrumBounds('side_right'), dpr);
+    } else if (rightCtx) {
+      fitBuffer(rightCtx.canvas, 1, 1);
+      rightCtx.canvas.remove();
+      rightCtx = null;
+    }
+
+    if (miniCtx) {
+      const density = clamp(dpr * state.widgetScale / 100, 1, 4);
+      fitBuffer(miniCanvas, Math.round(196 * density), Math.round(22 * density));
+      miniCtx.setTransform(miniCanvas.width / 196, 0, 0, miniCanvas.height / 22, 0, 0);
+    }
+    if (!state.mouseTrailEnabled || state.qualityMode !== 'ultra') trail.length = 0;
+    if (!state.mouseRippleEnabled || eco) ripples.length = 0;
+    if (eco || state.weatherMode !== 'rainstorm' || !state.fxLightning) {
       lightningAlpha = 0;
       lightningFlash.style.opacity = '0';
-      trail.length = ripples.length = 0;
     }
+
+    // Resize once at the destination resolution. Parallax only translates the
+    // resulting layer, avoiding a second scale of the entire background.
+    const pan = !eco && state.mouseParallax;
+    const zoom = Math.max(clamp(state.zoomScale, 100, 135) / 100,
+      pan ? 1 + Math.max(22 / vw, 14 / vh) : 1);
+    const x = Math.ceil(vw * (zoom - 1) * dpr / 2) / dpr;
+    const y = Math.ceil(vh * (zoom - 1) * dpr / 2) / dpr;
+    Object.assign(mediaLayer.style, {
+      left: `-${x}px`, top: `-${y}px`,
+      width: `${vw + 2 * x}px`, height: `${vh + 2 * y}px`
+    });
   }
 
   // ---------- Mouse Parallax & Interactions ----------
@@ -450,6 +624,7 @@
   let curMy = 0;
 
   window.addEventListener('mousemove', (e) => {
+    if (state.paused || document.hidden) return;
     targetMx = (e.clientX / Math.max(1, vw) - 0.5) * 2;
     targetMy = (e.clientY / Math.max(1, vh) - 0.5) * 2;
 
@@ -486,6 +661,7 @@
   // ---------- Apply Styles & Layout ----------
   function applyLayoutAndStyles() {
     resizeCanvases();
+    syncCadence();
     body.dataset.motion = state.motionMode;
     body.dataset.quality = state.qualityMode;
     body.dataset.weather = state.weatherMode;
@@ -495,7 +671,6 @@
     body.dataset.backdrop = state.widgetBackdrop;
 
     root.style.setProperty('--fit-mode', state.fitMode);
-    root.style.setProperty('--focus-x', `${clamp(state.focusX, 0, 100)}%`);
     root.style.setProperty('--focus-y', `${clamp(state.focusY, 0, 100)}%`);
     root.style.setProperty('--veil-alpha', (clamp(state.veilOpacity, 0, 60) / 100).toFixed(3));
     root.style.setProperty('--cloud-duration', `${(36 / clamp(state.fxCloudSpeed, 0.2, 3)).toFixed(1)}s`);
@@ -503,10 +678,7 @@
 
     // Widget vars
     widgetStage.classList.toggle('hidden', !state.widgetEnabled);
-    root.style.setProperty('--widget-x', `${clamp(state.widgetX, 0, 100)}%`);
-    root.style.setProperty('--widget-y', `${clamp(state.widgetY, 0, 100)}%`);
     root.style.setProperty('--widget-z', `${clamp(state.widgetZ, -100, 100)}px`);
-    root.style.setProperty('--widget-scale', (clamp(state.widgetScale, 50, 160) / 100).toFixed(3));
     root.style.setProperty('--widget-opacity', (clamp(state.widgetOpacity, 20, 100) / 100).toFixed(3));
 
     // Clock / Date / Week
@@ -644,6 +816,10 @@
   }
 
   // ---------- Clock / Date / Weekday / Greeting ----------
+  function writeText(el, value) {
+    if (el.textContent !== value) el.textContent = value;
+  }
+
   function updateClock() {
     const now = new Date();
     const h24 = now.getHours();
@@ -653,32 +829,32 @@
     let hDisp = h24;
     if (!state.clock24h) {
       hDisp = h24 % 12 || 12;
-      clockAmpm.textContent = ampm;
+      writeText(clockAmpm, ampm);
       clockAmpm.classList.remove('hidden');
     } else {
       clockAmpm.classList.add('hidden');
     }
-    clockHm.textContent = `${String(hDisp).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    clockSec.textContent = `${String(s).padStart(2, '0')}s`;
+    writeText(clockHm, `${String(hDisp).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    writeText(clockSec, `${String(s).padStart(2, '0')}s`);
 
     const y = now.getFullYear();
     const mo = now.getMonth();
     const d = now.getDate();
     if (state.dateFormat === 'num') {
-      dateText.textContent = `${y} · ${String(mo + 1).padStart(2, '0')} · ${String(d).padStart(2, '0')}`;
+      writeText(dateText, `${y} · ${String(mo + 1).padStart(2, '0')} · ${String(d).padStart(2, '0')}`);
     } else if (state.dateFormat === 'zh') {
-      dateText.textContent = `${y}年${mo + 1}月${d}日`;
+      writeText(dateText, `${y}年${mo + 1}月${d}日`);
     } else {
-      dateText.textContent = `${String(d).padStart(2, '0')} ${EN_MONTHS[mo]} ${y}`;
+      writeText(dateText, `${String(d).padStart(2, '0')} ${EN_MONTHS[mo]} ${y}`);
     }
 
     const wd = now.getDay();
     if (state.weekFormat === 'zh') {
-      weekText.textContent = ZH_WEEKDAYS[wd];
+      writeText(weekText, ZH_WEEKDAYS[wd]);
     } else if (state.weekFormat === 'both') {
-      weekText.textContent = `${ZH_WEEKDAYS[wd]} · ${EN_WEEKDAYS[wd]}`;
+      writeText(weekText, `${ZH_WEEKDAYS[wd]} · ${EN_WEEKDAYS[wd]}`);
     } else {
-      weekText.textContent = EN_WEEKDAYS[wd];
+      writeText(weekText, EN_WEEKDAYS[wd]);
     }
 
     let gZh = '深蓝星夜 · 聆风';
@@ -687,12 +863,12 @@
     else if (h24 >= 9 && h24 < 12) { gZh = '晨风初起 · 旅途'; gEn = 'MORNING BREEZE'; }
     else if (h24 >= 12 && h24 < 17) { gZh = '午后晴光 · 漫游'; gEn = 'AFTERNOON SKY'; }
     else if (h24 >= 17 && h24 < 20) { gZh = '黄昏余晖 · 停驻'; gEn = 'GOLDEN DUSK'; }
-    greetingText.textContent = gZh;
-    greetingEn.textContent = gEn;
+    writeText(greetingText, gZh);
+    writeText(greetingEn, gEn);
   }
 
   setInterval(() => {
-    if (!state.paused && !document.hidden) updateClock();
+    if (!state.paused && !document.hidden && state.widgetEnabled) updateClock();
   }, 1000);
 
   // ---------- Render 12 HiDPI High-Contrast Audio Visualizer Styles ----------
@@ -713,17 +889,14 @@
   }
 
   function strokeWithContrast(ctx, x0, y0, x1, y1, fgStyle, lw, contrastOn, darkAlpha) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
     if (contrastOn) {
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
       ctx.lineWidth = lw + 2.6;
       ctx.strokeStyle = `rgba(10, 7, 24, ${(darkAlpha !== undefined ? darkAlpha : 0.72).toFixed(3)})`;
       ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
     ctx.lineWidth = lw;
     ctx.strokeStyle = fgStyle;
     ctx.stroke();
@@ -814,11 +987,10 @@
 
     if (style === 'halo_dense') {
       // High-density 144-ray celestial ring framing Elaina (never crosses her eyes/face!)
-      const rx = vw * 0.62;
-      const ry = vh * 0.40;
-      const baseR = Math.min(vw, vh) * 0.335 * scale;
-      const maxOut = Math.min(vw, vh) * 0.095 * scale;
-      const maxIn = Math.min(vw, vh) * 0.018 * scale;
+      const rx = haloX, ry = haloY;
+      const baseR = Math.min(vw, vh) * 0.335 * scale * haloFit;
+      const maxOut = Math.min(vw, vh) * 0.095 * scale * haloFit;
+      const maxIn = Math.min(vw, vh) * 0.018 * scale * haloFit;
       const count = 144;
       const lw = Math.max(1.4, 2.0 * scale * thick);
 
@@ -856,10 +1028,9 @@
       }
     } else if (style === 'halo_ring') {
       // Upgraded bold 80-ray halo ring framing Elaina cleanly with crisp dark under-stroke
-      const rx = vw * 0.62;
-      const ry = vh * 0.40;
-      const baseR = Math.min(vw, vh) * 0.335 * scale;
-      const maxLen = Math.min(vw, vh) * 0.105 * scale;
+      const rx = haloX, ry = haloY;
+      const baseR = Math.min(vw, vh) * 0.335 * scale * haloFit;
+      const maxLen = Math.min(vw, vh) * 0.105 * scale * haloFit;
       const count = 80;
       const lw = Math.max(2.2, 3.0 * scale * thick);
 
@@ -987,13 +1158,12 @@
           }
           vizCtx.lineTo(vw, pts[pts.length - 1][1]);
         };
+        traceCrest();
         if (contrastOn) {
-          traceCrest();
           vizCtx.strokeStyle = `rgba(10, 7, 24, ${(alpha * 0.62).toFixed(3)})`;
           vizCtx.lineWidth = L.lw + 2.6;
           vizCtx.stroke();
         }
-        traceCrest();
         vizCtx.strokeStyle = `rgba(${L.col}, ${(alpha * L.edge).toFixed(3)})`;
         vizCtx.lineWidth = L.lw;
         vizCtx.stroke();
@@ -1007,6 +1177,10 @@
       const maxH = 152 * scale;
       const startX = cx - totalW / 2;
 
+      const grad = vizCtx.createLinearGradient(0, cy, 0, cy - maxH);
+      grad.addColorStop(0, `rgba(${rgb}, ${(alpha * 0.45).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(${rgb}, ${(alpha * 0.90).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(255, 206, 242, ${(alpha * 0.98).toFixed(3)})`);
       for (let i = 0; i < barCount; i++) {
         const t = i / (barCount - 1);
         const val = clamp(sampleFreq(t), 0, 1.12);
@@ -1021,10 +1195,6 @@
           vizCtx.fill();
         }
         drawRoundedRect(vizCtx, x, y, bw, h, 6);
-        const grad = vizCtx.createLinearGradient(0, cy, 0, cy - maxH);
-        grad.addColorStop(0, `rgba(${rgb}, ${(alpha * 0.45).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(${rgb}, ${(alpha * 0.90).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(255, 206, 242, ${(alpha * 0.98).toFixed(3)})`);
         vizCtx.fillStyle = grad;
         vizCtx.fill();
 
@@ -1040,7 +1210,8 @@
       drawVerticalSideBars(vizCtx, true, alpha, rgb, scale, thick, contrastOn);
     } else if (style === 'dual_sides') {
       drawVerticalSideBars(vizCtx, false, alpha, rgb, scale, thick, contrastOn);
-      drawVerticalSideBars(vizCtx, true, alpha, rgb, scale, thick, contrastOn);
+      rightCtx.clearRect(0, 0, vw, vh);
+      drawVerticalSideBars(rightCtx, true, alpha, rgb, scale, thick, contrastOn);
     } else if (style === 'top_curtain') {
       // Aurora-like top curtain bars hanging downward from the top edge
       const barCount = 72;
@@ -1072,6 +1243,10 @@
       const bw = Math.max(3, step * 0.56 * Math.min(1.4, thick));
       const maxH = 132 * scale;
       const startX = cx - totalW / 2;
+      const grad = vizCtx.createLinearGradient(0, cy, 0, cy - maxH);
+      grad.addColorStop(0, `rgba(${rgb}, ${(alpha * 0.40).toFixed(3)})`);
+      grad.addColorStop(0.65, `rgba(${rgb}, ${(alpha * 0.88).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(250, 204, 240, ${(alpha * 0.96).toFixed(3)})`);
       for (let i = 0; i < barCount; i++) {
         const t = i / (barCount - 1);
         const val = clamp(sampleFreq(t), 0, 1.1);
@@ -1083,10 +1258,6 @@
           vizCtx.fillStyle = `rgba(10, 7, 24, ${(alpha * 0.58).toFixed(3)})`;
           vizCtx.fillRect(x - 1.5, y - 1.5, bw + 3, h + 3);
         }
-        const grad = vizCtx.createLinearGradient(0, cy, 0, cy - maxH);
-        grad.addColorStop(0, `rgba(${rgb}, ${(alpha * 0.40).toFixed(3)})`);
-        grad.addColorStop(0.65, `rgba(${rgb}, ${(alpha * 0.88).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(250, 204, 240, ${(alpha * 0.96).toFixed(3)})`);
         vizCtx.fillStyle = grad;
         vizCtx.fillRect(x, y, bw, h);
         vizCtx.fillStyle = `rgba(255, 250, 255, ${(alpha * 0.90).toFixed(3)})`;
@@ -1151,13 +1322,12 @@
       vizCtx.fillStyle = grad;
       vizCtx.fill();
 
+      trace();
       if (contrastOn) {
-        trace();
         vizCtx.strokeStyle = `rgba(10, 7, 24, ${(alpha * 0.65).toFixed(3)})`;
         vizCtx.lineWidth = 2.4 * thick + 2.6;
         vizCtx.stroke();
       }
-      trace();
       vizCtx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.96).toFixed(3)})`;
       vizCtx.lineWidth = 2.4 * thick;
       vizCtx.stroke();
@@ -1167,17 +1337,26 @@
   }
 
   // ---------- Render Weather, Petals, Birds, Trail & Ripples ----------
+  let effectsDirty = false;
   function renderEffects(dtSec) {
     if (state.qualityMode === 'eco') return;
+    const isBalanced = state.qualityMode === 'balanced';
+    const sunOrFog = state.weatherMode === 'sunny' || state.weatherMode === 'fog';
+    const showBirds = state.fxBirds && !isBalanced && sunOrFog;
+    // The fog is a separate CSS layer. Erase the last visible frame once,
+    // then leave the full-resolution surface untouched until the next effect.
+    const idle = sunOrFog && !state.fxPetals && !showBirds && !trail.length && !ripples.length;
+    if (idle && !effectsDirty) return;
     fxCtx.clearRect(0, 0, vw, vh);
+    effectsDirty = !idle;
+    if (idle) return;
     const step = dtSec * 30;
 
-    const isBalanced = state.qualityMode === 'balanced';
     const pxShift = (state.mouseParallax ? curMx : 0) * 14;
     const pyShift = (state.mouseParallax ? curMy : 0) * 8;
 
     // 1. Far-horizon birds
-    if (state.fxBirds && !isBalanced && (state.weatherMode === 'sunny' || state.weatherMode === 'fog')) {
+    if (showBirds) {
       fxCtx.strokeStyle = 'rgba(232, 224, 248, 0.36)';
       fxCtx.lineWidth = 1.4;
       for (const b of birds) {
@@ -1216,12 +1395,13 @@
         fxCtx.drawImage(m.pink ? orbPink : orbWhite, m.x - s / 2 - pxShift * 0.4, m.y - s / 2 - pyShift * 0.4, s, s);
       }
 
-      if (state.weatherMode === 'sunny' || state.weatherMode === 'fog') {
+      if (sunOrFog) {
         const pLimit = isBalanced ? 18 : petals.length;
         for (let i = 0; i < pLimit; i++) {
           const p = petals[i];
-          p.sway += (p.swaySpeed) * step;
-          p.x += (p.vx + Math.sin(p.sway) * 0.55) * step;
+          const sway = p.sway;
+          p.sway += p.swaySpeed * step;
+          p.x += p.vx * step + 0.55 * (Math.cos(sway) - Math.cos(p.sway)) / p.swaySpeed;
           p.y += (p.vy * (state.weatherMode === 'fog' ? 0.65 : 1)) * step;
           p.rot += (p.vrot) * step;
           if (p.y > vh + 24) { p.y = -24; p.x = Math.random() * vw * 1.1; }
@@ -1249,10 +1429,12 @@
         const d = rainDrops[i];
         d.x += (windX * speedMul) * step;
         d.y += (d.speed * speedMul) * step;
-        if (d.y > vh + 30 || d.x < -40) {
-          d.y = -20 - Math.random() * 120;
+        if (d.y > vh + 30) {
+          // Preserve overshoot so even a one-second tick leaves rain in view.
+          const start = -20 - Math.random() * 120;
+          d.y = start + (d.y - vh - 30) % (vh + 30 - start);
           d.x = Math.random() * vw * 1.25;
-        }
+        } else if (d.x < -40) d.x = vw + 40;
         fxCtx.moveTo(d.x, d.y);
         fxCtx.lineTo(d.x + windX * 1.6, d.y + d.len * (storm ? 1.35 : 1));
       }
@@ -1271,8 +1453,9 @@
       const count = isBalanced ? 55 : snowFlakes.length;
       for (let i = 0; i < count; i++) {
         const s = snowFlakes[i];
-        s.phase += (0.022) * step;
-        s.x += (s.vx + Math.sin(s.phase) * 0.5) * step;
+        const phase = s.phase;
+        s.phase += 0.022 * step;
+        s.x += s.vx * step + 0.5 * (Math.cos(phase) - Math.cos(s.phase)) / 0.022;
         s.y += (s.vy) * step;
         if (s.y > vh + 12) { s.y = -12; s.x = Math.random() * vw; }
         if (s.x < -12) s.x = vw + 12;
@@ -1314,7 +1497,7 @@
     if (ripples.length > 0) {
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
-        rp.r += ((rp.maxR - rp.r) * 0.09 + 1.2) * step;
+        rp.r += (rp.maxR + 1.2 / 0.09 - rp.r) * (1 - Math.pow(0.91, step));
         rp.life -= dtSec * 1.5;
         if (rp.life <= 0) {
           ripples.splice(i, 1);
@@ -1330,89 +1513,109 @@
   }
 
   // ---------- Main RAF Loop ----------
-  let lastTs = 0;
-  let fpsAccum = 0;
-  let fpsFrames = 0;
-  let fpsLastReport = 0;
+  let lastTs = null, nextTick = 0, frameId = 0;
+  let fpsFrames = 0, fpsLastReport = null, capFps = 0;
+  let previousMedia = '', previousWidget = '', previousHalo = '', previousOpacity = '';
 
-  let nextTick = 0, frameId = 0;
+  function resetFpsMeter() {
+    fpsFrames = 0;
+    fpsLastReport = null;
+    writeText(fpsValue, '— FPS');
+  }
+
+  function syncCadence() {
+    const limit = state.qualityMode === 'eco' ? 10 : state.qualityMode === 'balanced' ? 30 : 240;
+    const fps = Math.min(limit, state.fpsLimit);
+    if (capFps !== fps) {
+      capFps = fps;
+      nextTick = lastTs == null ? 0 : lastTs + 1000 / fps;
+      resetFpsMeter();
+    }
+    const seconds = 36 / clamp(state.fxCloudSpeed, 0.2, 3);
+    root.style.setProperty('--fog-a-steps', Math.max(1, Math.round(seconds * fps / 2)));
+    root.style.setProperty('--fog-b-steps', Math.max(1, Math.round(seconds * fps * 1.45 / 2)));
+    root.style.setProperty('--halo-steps', Math.round(72 * fps));
+  }
+
   function schedule() {
     if (state.paused || document.hidden) {
       cancelAnimationFrame(frameId);
-      frameId = nextTick = lastTs = 0;
+      frameId = nextTick = 0;
+      lastTs = null;
+      resetFpsMeter();
     } else if (!frameId) {
       frameId = requestAnimationFrame(tick);
     }
   }
 
+  function syncSuspension() {
+    body.dataset.suspended = String(state.paused || document.hidden);
+    schedule();
+    syncAudioAndVideo();
+    if (!state.paused && !document.hidden) updateClock();
+  }
+
   function tick(ts) {
     frameId = 0;
     schedule();
-    if (!frameId) return;
-
-    const capFps = state.qualityMode === 'eco' ? 10 : Math.min(state.fpsLimit || 60, state.qualityMode === 'balanced' ? 30 : 45);
+    if (!frameId || ts + 0.5 < nextTick) return;
     const minDelta = 1000 / capFps;
-    if (ts + 0.5 < nextTick) return;
-    nextTick = (ts - nextTick >= minDelta ? ts : nextTick) + minDelta;
-    const dtSec = lastTs ? clamp((ts - lastTs) / 1000, 0.008, 0.1) : 1 / 30;
+    nextTick = (lastTs == null || ts - nextTick >= minDelta ? ts : nextTick) + minDelta;
+    const dtSec = lastTs == null ? 0 : clamp((ts - lastTs) / 1000, 0, Math.max(0.1, 1.5 / capFps));
     lastTs = ts;
 
-    // FPS counter
     if (state.fpsEnabled) {
-      fpsAccum += dtSec;
-      fpsFrames++;
-      if (ts - fpsLastReport > 500) {
-        const f = Math.round(fpsFrames / Math.max(0.01, fpsAccum));
-        fpsValue.textContent = `${f} FPS`;
-        fpsAccum = 0;
+      if (fpsLastReport == null) fpsLastReport = ts;
+      else fpsFrames++;
+      if (ts - fpsLastReport >= 500) {
+        fpsValue.textContent = `${Math.round(1000 * fpsFrames / (ts - fpsLastReport))} FPS`;
         fpsFrames = 0;
         fpsLastReport = ts;
       }
     }
 
-    // Audio envelope
-    updateAudioEnvelope(dtSec);
+    updateAudioEnvelope(dtSec, ts);
 
-    // Smooth parallax & 3D tilt
-    curMx += (targetMx - curMx) * 0.08;
-    curMy += (targetMy - curMy) * 0.08;
-    if (state.qualityMode !== 'eco' && state.mouseParallax) {
-      const baseZoom = clamp(state.zoomScale, 100, 135) / 100;
-      // Reserve only the pixels required by the parallax offset.
-      const safeZoom = Math.max(baseZoom, 1 + 22 / vw, 1 + 14 / vh);
-      const tx = -curMx * 10;
-      const ty = -curMy * 6;
-      mediaLayer.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${safeZoom.toFixed(4)})`;
-
-      const wp = clamp(state.widgetParallax, 0, 200) / 100;
-      const wpx = -curMx * 14 * wp;
-      const wpy = -curMy * 9 * wp;
-      root.style.setProperty('--widget-par-x', `${wpx.toFixed(2)}px`);
-      root.style.setProperty('--widget-par-y', `${wpy.toFixed(2)}px`);
-
-      if (state.dofParallax) {
-        root.style.setProperty('--widget-tilt-x', `${(-curMy * 4.5 * wp).toFixed(2)}deg`);
-        root.style.setProperty('--widget-tilt-y', `${(curMx * 5.5 * wp).toFixed(2)}deg`);
-      } else {
-        root.style.setProperty('--widget-tilt-x', '0deg');
-        root.style.setProperty('--widget-tilt-y', '0deg');
+    // Touch only the compositor nodes that changed. Updating inherited root
+    // variables for every sample would invalidate the whole control panel.
+    const eco = state.qualityMode === 'eco';
+    let media = 'none', widget = '';
+    const pan = !eco && state.mouseParallax;
+    if (pan) {
+      const follow = 1 - Math.pow(0.92, dtSec * 30);
+      curMx += (targetMx - curMx) * follow;
+      curMy += (targetMy - curMy) * follow;
+      let tx = -curMx * 10, ty = -curMy * 6;
+      if (capFps <= 24 || Math.abs(curMx - targetMx) + Math.abs(curMy - targetMy) < 0.001) {
+        const dpr = window.devicePixelRatio || 1;
+        tx = Math.round(tx * dpr) / dpr;
+        ty = Math.round(ty * dpr) / dpr;
       }
-    } else {
-      mediaLayer.style.transform = `scale(${(clamp(state.zoomScale, 100, 135) / 100).toFixed(4)})`;
-      root.style.setProperty('--widget-par-x', '0px');
-      root.style.setProperty('--widget-par-y', '0px');
-      root.style.setProperty('--widget-tilt-x', '0deg');
-      root.style.setProperty('--widget-tilt-y', '0deg');
+      media = `translate3d(${tx.toFixed(3)}px,${ty.toFixed(3)}px,0)`;
     }
+    if (media !== previousMedia) mediaLayer.style.transform = previousMedia = media;
+    if (!eco && state.widgetEnabled) {
+      const wp = pan ? clamp(state.widgetParallax, 0, 200) / 100 : 0;
+      const x = -curMx * 14 * wp, y = -curMy * 9 * wp;
+      const rx = state.dofParallax ? -curMy * 4.5 * wp : 0;
+      const ry = state.dofParallax ? curMx * 5.5 * wp : 0;
+      const bounce = 1 + vocalEnergy * clamp(state.audioReactScale, 0, 15) * 0.0055;
+      const scale = widgetScale * bounce;
+      widget = `translate3d(calc(-50% + ${x.toFixed(2)}px),calc(-50% + ${y.toFixed(2)}px),var(--widget-z)) ` +
+        `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    }
+    if (widget !== previousWidget) widgetRoot.style.transform = previousWidget = widget;
 
-    // Audio bounce on widget & star-ring halo
-    const reactMul = clamp(state.audioReactScale, 0, 15) / 100;
-    root.style.setProperty('--widget-audio-scale', (1 + vocalEnergy * reactMul * 0.55).toFixed(4));
-    if (state.audioHaloEnabled) {
+    if (!eco && state.audioHaloEnabled && audioHalo) {
       const hBase = clamp(state.audioHaloBrightness, 10, 100) / 100;
       const hRad = clamp(state.audioHaloRadius, 50, 160) / 100;
-      root.style.setProperty('--halo-opacity', (hBase * (0.35 + audioEnergy * 0.9)).toFixed(3));
-      root.style.setProperty('--halo-scale', (hRad * (1 + vocalEnergy * 0.14)).toFixed(4));
+      const opacity = (hBase * (0.35 + audioEnergy * 0.9)).toFixed(3);
+      const scale = (hRad * (1 + vocalEnergy * 0.14)).toFixed(4);
+      if (opacity !== previousOpacity) audioHalo.style.opacity = previousOpacity = opacity;
+      if (scale !== previousHalo) {
+        audioHalo.style.transform = `translate3d(-50%, -50%, 0) scale(${scale})`;
+        previousHalo = scale;
+      }
     }
 
     renderVisualizers();
@@ -1486,10 +1689,7 @@
     initParticles();
   }, { passive: true });
 
-  document.addEventListener('visibilitychange', () => {
-    schedule();
-    syncAudioAndVideo();
-  });
+  document.addEventListener('visibilitychange', syncSuspension);
 
   // ---------- Wallpaper Engine Native Listeners ----------
   window.wallpaperPropertyListener = {
@@ -1554,7 +1754,10 @@
       if (props.custom_text_oy) state.customTextOy = Number(props.custom_text_oy.value);
       if (props.greeting_enabled) state.greetingEnabled = Boolean(props.greeting_enabled.value);
       if (props.greeting_en) state.greetingEn = Boolean(props.greeting_en.value);
-      if (props.fps_enabled) state.fpsEnabled = Boolean(props.fps_enabled.value);
+      if (props.fps_enabled) {
+        state.fpsEnabled = Boolean(props.fps_enabled.value);
+        resetFpsMeter();
+      }
 
       if (props.clock_enabled) state.clockEnabled = Boolean(props.clock_enabled.value);
       if (props.clock_seconds) state.clockSeconds = Boolean(props.clock_seconds.value);
@@ -1596,14 +1799,15 @@
       applyLayoutAndStyles();
     },
     applyGeneralProperties(props) {
-      if (props && typeof props.fps === 'number' && props.fps > 0) {
-        state.fpsLimit = props.fps;
+      const fps = Number(props && props.fps);
+      if (Number.isFinite(fps) && fps > 0) {
+        state.fpsLimit = clamp(fps, 1, 240);
+        syncCadence();
       }
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
-      schedule();
-      syncAudioAndVideo();
+      syncSuspension();
     }
   };
 
@@ -1651,6 +1855,9 @@
   // Allow URL query preview (?static=closed&viz=halo_dense&weather=rain&backdrop=glass&sim=1)
   try {
     const qs = new URLSearchParams(window.location.search);
+    const fps = Number(qs.get('fps'));
+    if (Number.isFinite(fps) && fps > 0) state.fpsLimit = clamp(fps, 1, 240);
+    if (['ultra', 'balanced', 'eco'].includes(qs.get('quality'))) state.qualityMode = qs.get('quality');
     if (qs.get('static') && STATIC_ASSETS[qs.get('static')]) state.staticPreset = qs.get('static');
     if (qs.get('viz')) state.audioBarStyle = qs.get('viz');
     if (qs.get('weather')) state.weatherMode = qs.get('weather');

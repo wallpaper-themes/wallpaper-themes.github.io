@@ -88,7 +88,7 @@
         <span id="phase-badge-text" class="badge-phase">MORNING</span>
       </div>
       <div id="fps-badge" class="badge-pill liquid-glass-mini hidden">
-        <span id="fps-value" class="badge-mono">60 FPS</span>
+        <span id="fps-value" class="badge-mono">— FPS</span>
       </div>
     </div>
 
@@ -228,8 +228,8 @@
           <div class="ctrl-group">
             <span class="ctrl-label">画质档位</span>
             <div class="seg-mini">
-              <button type="button" data-quality="ultra" class="seg-btn active">高清60</button>
-              <button type="button" data-quality="balanced" class="seg-btn">流畅30</button>
+              <button type="button" data-quality="ultra" class="seg-btn active">高清高刷</button>
+              <button type="button" data-quality="balanced" class="seg-btn">均衡 30</button>
               <button type="button" data-quality="eco" class="seg-btn">极致省电</button>
             </div>
           </div>
@@ -251,8 +251,8 @@
           <div class="ctrl-group">
             <span class="ctrl-label">画面源</span>
             <div class="seg-mini">
-              <button type="button" data-source="static" class="seg-btn active">动态视频</button>
-              <button type="button" data-source="static" class="seg-btn">纯净静帧</button>
+              <button type="button" class="seg-btn" disabled title="在线版使用静帧与实时特效，视频源随完整包提供">视频仅完整包</button>
+              <button type="button" data-source="static" class="seg-btn active">纯净静帧</button>
             </div>
           </div>
           <div class="ctrl-group">
@@ -301,5 +301,18 @@
   </main>
 
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            render_source: { value: "static" },
+            particle_density: { value: 0 },
+            audio_bar_style: { value: "minimal_line" },
+            parallax_strength: { value: 0 }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

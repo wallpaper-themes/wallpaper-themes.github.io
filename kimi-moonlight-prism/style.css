@@ -160,7 +160,6 @@ body[data-motion="static"] .bg-video {
     radial-gradient(52% 46% at 24% 20%, rgba(var(--accent-rgb), 0.14), transparent 65%),
     radial-gradient(58% 50% at 72% 72%, rgba(var(--secondary-rgb), 0.12), transparent 68%);
   opacity: 0.72;
-  will-change: opacity;
 }
 
 .fx-canvas {
@@ -239,7 +238,8 @@ body[data-polish="off"] .vignette-layer {
   left: var(--widget-x);
   top: var(--widget-y);
   min-width: 280px;
-  max-width: min(560px, 46vw);
+  width: max-content;
+  max-width: min(560px, max(380px, 46vw));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -603,12 +603,16 @@ body[data-quality="eco"] .widget-audio-wrap {
 
 .astrolabe-spin-slow {
   will-change: transform;
-  animation: kimiOrbitSpin 96s steps(1440, end) infinite;
+  animation: kimiOrbitSpin 96s steps(var(--orbit-steps, 1440), end) infinite;
 }
 
 .astrolabe-spin-rev {
   will-change: transform;
-  animation: kimiOrbitSpinRev 68s steps(1020, end) infinite;
+  animation: kimiOrbitSpinRev 68s steps(var(--reverse-steps, 1020), end) infinite;
+}
+
+body[data-suspended="true"] .astrolabe-layer {
+  animation-play-state: paused;
 }
 
 @keyframes kimiOrbitSpin {

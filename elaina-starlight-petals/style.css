@@ -169,55 +169,74 @@ body[data-weather="fog"] .weather-tint {
   z-index: 4;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* The upper band's last nontransparent point is at 59.28vh, the
+   lower band's first is at 60.34vh. They can fade independently. */
+.fog-band {
+  position: absolute;
+  will-change: transform;
   opacity: 0.38;
   transition: opacity 700ms ease;
 }
 
-body[data-weather="fog"] .fog-layer { opacity: 0.92; }
-body[data-weather="rain"] .fog-layer { opacity: 0.56; }
-body[data-weather="rainstorm"] .fog-layer { opacity: 0.68; }
-body[data-weather="snow"] .fog-layer { opacity: 0.48; }
+body[data-weather="fog"] .fog-band { opacity: 0.92; }
+body[data-weather="rain"] .fog-band { opacity: 0.56; }
+body[data-weather="rainstorm"] .fog-band { opacity: 0.68; }
+body[data-weather="snow"] .fog-band { opacity: 0.48; }
 body[data-fog="off"] .fog-layer,
 body[data-quality="eco"] .fog-layer { display: none; }
 
-.fog-band {
-  position: absolute;
-  left: -50%;
-  width: 200%;
-  height: 100%;
-  will-change: transform;
-}
-
 .fog-band-a {
+  /* Keep 28vw of drift and 1vw of overscan on both sides. */
+  left: -29%;
+  width: 130%;
+  height: 50%;
   bottom: -10%;
   background:
-    radial-gradient(36% 28% at 18% 72%, rgba(226, 220, 246, 0.16), transparent 72%),
-    radial-gradient(40% 30% at 52% 82%, rgba(212, 206, 238, 0.14), transparent 70%),
-    radial-gradient(34% 26% at 84% 76%, rgba(226, 220, 246, 0.15), transparent 72%);
-  animation: fogDriftA var(--cloud-duration) linear infinite;
+    radial-gradient(36% 56% at 18% 44%, rgba(226, 220, 246, 0.16), transparent 72%),
+    radial-gradient(40% 60% at 52% 64%, rgba(212, 206, 238, 0.14), transparent 70%),
+    radial-gradient(34% 52% at 84% 52%, rgba(226, 220, 246, 0.15), transparent 72%);
+  background-size: 200vw 100%;
+  background-position: -21vw 0;
+  background-repeat: no-repeat;
+  animation: fogDriftA var(--cloud-duration) steps(var(--fog-a-steps, 1080), end) infinite;
 }
 
 .fog-band-b {
-  top: -8%;
+  /* The second band travels from +12vw to -24vw. */
+  left: -13%;
+  width: 138%;
+  height: 60%;
+  top: 2%;
   background:
-    radial-gradient(42% 28% at 28% 36%, rgba(216, 210, 240, 0.11), transparent 70%),
-    radial-gradient(38% 24% at 72% 48%, rgba(238, 214, 236, 0.10), transparent 72%);
-  animation: fogDriftB calc(var(--cloud-duration) * 1.45) linear infinite;
+    radial-gradient(42% 46.6667% at 28% 43.3333%, rgba(216, 210, 240, 0.11), transparent 70%),
+    radial-gradient(38% 40% at 72% 63.3333%, rgba(238, 214, 236, 0.10), transparent 72%);
+  background-size: 200vw 100%;
+  background-position: -37vw 0;
+  background-repeat: no-repeat;
+  animation: fogDriftB calc(var(--cloud-duration) * 1.45) steps(var(--fog-b-steps, 1566), end) infinite;
+}
+
+body[data-suspended="true"] .fog-band,
+body[data-suspended="true"] .halo-ring-inner {
+  animation-play-state: paused;
 }
 
 @keyframes fogDriftA {
   0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(14%, -1.5%, 0); }
+  50% { transform: translate3d(28vw, -3%, 0); }
   100% { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes fogDriftB {
-  0% { transform: translate3d(6%, 0, 0); }
-  50% { transform: translate3d(-12%, 2%, 0); }
-  100% { transform: translate3d(6%, 0, 0); }
+  0% { transform: translate3d(12vw, 0, 0); }
+  50% { transform: translate3d(-24vw, 3.3333%, 0); }
+  100% { transform: translate3d(12vw, 0, 0); }
 }
 
 /* ---------- 暴雨闪电闪光 ---------- */
+body:not([data-weather="rainstorm"]) .lightning-flash { display: none; }
 .lightning-flash {
   position: absolute;
   inset: 0;
@@ -267,7 +286,7 @@ body[data-quality="eco"] .fog-layer { display: none; }
   border-style: dashed;
   border-color: rgba(var(--petal-rgb), 0.24);
   box-shadow: none;
-  animation: haloSpin 72s linear infinite;
+  animation: haloSpin 72s steps(var(--halo-steps, 4320), end) infinite;
 }
 
 @keyframes haloSpin {
@@ -385,7 +404,8 @@ body[data-quality="eco"] .fx-canvas {
   left: var(--widget-x);
   top: var(--widget-y);
   min-width: 240px;
-  max-width: min(460px, 40vw);
+  width: max-content;
+  max-width: min(460px, max(350px, 40vw));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -834,4 +854,9 @@ body[data-backdrop="glow"] .widget-root {
   color: rgba(210, 200, 238, 0.72);
   padding-top: 2px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Keep the status visible beneath the preview controls on a narrow screen. */
+@media (max-width: 520px) {
+  .status-badges { top: 60px; left: 20px; right: auto; }
 }

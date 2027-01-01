@@ -1,6 +1,6 @@
 /*!
  * Time Variation · 液态玻璃三主题 (守岸人 / 春日野穹 / 白艺术 Miku)
- * Zero-Lag 60FPS Wallpaper Engine Web Engine (GPL-3.0-or-later)
+ * Wallpaper Engine · high refresh rendering (GPL-3.0-or-later)
  */
 (() => {
   'use strict';
@@ -78,6 +78,22 @@
             || typeof window.wallpaperRequestRandomFileForProperty === 'function'
             || navigator.userAgent.indexOf('Valve Steam') !== -1;
 
+  const params = new URLSearchParams(location.search);
+  const requestedQuality = params.get('quality');
+  const validFPS = value => Number.isFinite(+value) && +value > 0;
+  let fpsLimit = validFPS(params.get('fps')) ? Math.max(1, Math.min(240, +params.get('fps'))) : 120;
+  const sceneRig = document.getElementById('scene-rig');
+  let nextFrameMs = 0, transformDirty = true;
+  function setRate(value) {
+    if (!validFPS(value)) return;
+    fpsLimit = Math.max(1, Math.min(240, +value));
+    nextFrameMs = 0;
+    document.body.classList.toggle('low-rate', fpsLimit <= 24);
+    if (fpsLimit <= 24) sceneRig.style.removeProperty('transform');
+    transformDirty = true;
+  }
+  setRate(fpsLimit);
+
   const state = {
     mode: 'auto_24h',          // auto_24h | day_night_gradient | manual | demo_cycle
     manualTheme: 'shorekeeper_morning',
@@ -87,10 +103,10 @@
     noonHour: 11,
     eveningHour: 17,
     tintIntensity: 48,         // 0..100
-    quality: 'ultra',          // ultra | balanced | eco
-    source: 'video',           // video | static
+    quality: ['eco', 'balanced'].includes(requestedQuality) ? requestedQuality : 'ultra',          // ultra | balanced | eco
+    source: document.body.dataset.source === 'video' && params.get('webpreview') !== '1' ? 'video' : 'static',           // video | static
     showDock: true,
-    showFps: false,
+    showFps: params.get('showfps') === '1',
 
     widgetEnabled: true,
     widgetStyle: 'compact_pill', // compact_pill (默认放大版) | liquid_glass_card | editorial_minimal
@@ -148,7 +164,7 @@
   const body = document.body;
   const dom = {
     stage: $('stage'),
-    sceneRig: $('scene-rig'),
+    sceneRig,
     vidShorekeeper: $('vid-shorekeeper'),
     vidSora: $('vid-sora'),
     tintLayer: $('time-tint-layer'),
@@ -310,63 +326,108 @@
   /* ---------- 舞台 16:9 锁定尺寸与 画布 HiDPI 缩放 ---------- */
   let stageW = window.innerWidth;
   let stageH = window.innerHeight;
-  let dpr = 1, rigZoom = 1, spectrumIdle = false;
+  let rigScale = 1, audioIdle = false, fxDirty = true;
+
+  let rightEdgeCtx = null;
+  function fitCanvas(ctx, left, top, width, height, ratio) {
+    const c = ctx.canvas;
+    const w = Math.max(1, Math.round(width * ratio));
+    const h = Math.max(1, Math.round(height * ratio));
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
+    if (c !== dom.miniAudioCanvas) {
+      Object.assign(c.style, {display: ratio ? 'block' : 'none', left: left + 'px', top: top + 'px',
+        width: width + 'px', height: height + 'px'});
+    }
+    // Derive the exact scale after rounding: at fractional DPI no edge pixel is left uncleared.
+    ctx.setTransform(w / width, 0, 0, h / height, -left * w / width, -top * h / height);
+  }
 
   function resizeStage() {
-    stageW = Math.max(320, window.innerWidth);
-    stageH = Math.max(240, window.innerHeight);
-    const targetAspect = 16 / 9;
-    const viewAspect = stageW / stageH;
-    let rigW, rigH;
-    if (viewAspect >= targetAspect) {
-      rigW = stageW;
-      rigH = stageW / targetAspect;
-    } else {
-      rigH = stageH;
-      rigW = stageH * targetAspect;
-    }
-    document.documentElement.style.setProperty('--rig-w', `${rigW.toFixed(1)}px`);
-    document.documentElement.style.setProperty('--rig-h', `${rigH.toFixed(1)}px`);
-
-    const capDpr = state.quality === 'balanced' ? 1.0 : 1.5;
-    dpr = Math.min(window.devicePixelRatio || 1, capDpr);
-
-    const eco = state.quality === 'eco';
-    const vizOn = !eco && state.audioEnabled && state.audioStyle !== 'none';
-    // 留足弧线峰值、描边和双层波形的范围，侧边和圆环沿用全屏坐标。
-    const scale = state.audioScale / 100;
-    let top = 0, bottom = stageH;
-    if (state.audioStyle === 'arc_bottom') {
-      top = Math.max(0, Math.floor(stageH * 0.86 - 76 * scale - 12));
-    } else if (['classic_bars','wave_ocean','minimal_line','mirror_wave'].includes(state.audioStyle)) {
-      top = Math.max(0, Math.floor(stageH - 119 - 88 * scale));
-    } else if (state.audioStyle === 'top_curtain') {
-      bottom = Math.min(stageH, Math.ceil(78 * scale + 8));
-    }
-    const height = bottom - top;
-    const vizDpr = Math.min(window.devicePixelRatio || 1, state.quality === 'balanced' ? 1.25 : 2,
-      Math.sqrt(8294400 / (stageW * height)));
-    dom.vizCanvas.style.top = top + 'px';
-    dom.vizCanvas.style.height = height + 'px';
-    dom.vizCanvas.style.display = vizOn ? '' : 'none';
-    function fit(canvas, w, h) {
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-    }
-    fit(dom.fxCanvas, eco ? 1 : Math.round(rigW * dpr), eco ? 1 : Math.round(rigH * dpr));
-    fit(dom.vizCanvas, vizOn ? Math.round(stageW * vizDpr) : 1, vizOn ? Math.round(height * vizDpr) : 1);
-    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    vizCtx.setTransform(vizDpr, 0, 0, vizDpr, 0, -top * vizDpr);
-    spectrumIdle = false;
-    if (eco) miniCtx.clearRect(0, 0, dom.miniAudioCanvas.width, dom.miniAudioCanvas.height);
-    const strength = eco ? 0 : state.parallaxStrength / 100;
-    rigZoom = strength > 0.01 ? 1 + Math.max((18 * strength + 2) / rigW, (10 * strength + 2) / rigH) : 1;
+    stageW = Math.max(1, window.innerWidth);
+    stageH = Math.max(1, window.innerHeight);
+    fxW = Math.max(stageW, stageH * 16 / 9);
+    fxH = Math.max(stageH, stageW * 9 / 16);
+    const root = document.documentElement.style;
+    root.setProperty('--rig-w', fxW + 'px');
+    root.setProperty('--rig-h', fxH + 'px');
+    const active = state.quality !== 'eco';
+    const strength = active ? state.parallaxStrength / 100 : 0;
+    rigScale = strength > 0.01
+      ? Math.max(1, (stageW + 18 * strength + 2) / fxW, (stageH + 10 * strength + 2) / fxH) : 1;
+    dom.sceneRig.classList.toggle('fixed-rig', strength <= 0.01);
     if (strength <= 0.01) {
-      dom.sceneRig.style.transform = 'translate3d(-50%, -50%, 0)';
-      for (const name of ['tx','ty','rx','ry']) document.documentElement.style.removeProperty('--widget-' + name);
+      dom.sceneRig.style.removeProperty('transform');
+      widgetBox.style.removeProperty('transform');
     }
-    fxW = rigW;
-    fxH = rigH;
+    transformDirty = true;
+    if (!state.mouseTrail || !active) trails.length = 0;
+    if (!state.clickRipple || !active) ripples.length = 0;
+    // Only the visible portion of a 16:9 world needs backing pixels. Include parallax margins.
+    const padX = Math.ceil(9 * strength) + 2, padY = Math.ceil(5 * strength) + 2;
+    const x = Math.max(0, Math.floor((fxW - stageW) / 2) - padX);
+    const y = Math.max(0, Math.floor((fxH - stageH) / 2) - padY);
+    const w = fxW - 2 * x, h = fxH - 2 * y;
+    // Limit only the tint to the visible region. Keep the gradient in world coordinates.
+    Object.assign(dom.tintLayer.style, {left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'});
+    const ratio = window.devicePixelRatio || 1;
+    const balanced = state.quality === 'balanced';
+    const particleDpr = Math.min(ratio, balanced ? 1 : 2, Math.sqrt(8294400 / (w * h)));
+    fitCanvas(fxCtx, x, y, w, h, active ? particleDpr : 0);
+    fxDirty = true;
+
+    // Scope the spectrum to the amplitude envelope, including caps and stroke margins.
+    const scale = state.audioScale / 100, style = state.audioStyle;
+    let left = 0, top = 0, width = stageW, height = stageH;
+    if (style === 'arc_bottom') {
+      left = Math.max(0, Math.floor(stageW / 2 - (stageH * 0.58 + 6 + 76 * scale) * Math.sin(Math.PI * 0.21) - 5));
+      top = Math.max(0, Math.floor(stageH * 0.86 - 12 - 76 * scale));
+      width -= 2 * left;
+      height -= top;
+    } else if (['wave_ocean','minimal_line','classic_bars','mirror_wave'].includes(style)) {
+      top = Math.max(0, Math.floor(stageH - 120 - 90 * scale));
+      height -= top;
+      if (style === 'classic_bars' || style === 'mirror_wave') {
+        left = Math.max(0, Math.floor((stageW - 920 * scale) / 2) - 8);
+        width -= 2 * left;
+      }
+    } else if (style === 'top_curtain') {
+      height = Math.min(stageH, Math.ceil(10 + 78 * scale));
+    } else if (style === 'side_left' || style === 'side_right' || style === 'dual_sides') {
+      top = Math.max(0, Math.floor(stageH * 0.22) - 5);
+      height -= 2 * top;
+      width = Math.min(stageW, Math.ceil(24 + 74 * scale));
+      if (style === 'side_right') left = stageW - width;
+    } else if (style === 'halo_ring') {
+      const radius = Math.ceil(Math.min(stageW, stageH) * 0.30 * scale + 58 * scale + 10);
+      left = Math.max(0, Math.floor(stageW / 2) - radius);
+      top = Math.max(0, Math.floor(stageH / 2) - radius);
+      width -= 2 * left;
+      height -= 2 * top;
+    }
+    const visible = active && state.audioEnabled && style !== 'none';
+    const sharp = Math.min(ratio, balanced ? 1.25 : 2);
+    fitCanvas(vizCtx, left, top, width, height, visible ? Math.min(sharp, Math.sqrt(8294400 / (width * height))) : 0);
+    // A pair of narrow buffers avoids allocating every pixel between the two side meters.
+    if (visible && style === 'dual_sides') {
+      if (!rightEdgeCtx) {
+        const right = document.createElement('canvas');
+        right.id = 'viz-canvas-right';
+        right.className = 'viz-canvas';
+        right.setAttribute('aria-hidden', 'true');
+        dom.vizCanvas.after(right);
+        rightEdgeCtx = right.getContext('2d');
+      }
+      fitCanvas(rightEdgeCtx, stageW - width, top, width, height, sharp);
+    } else if (rightEdgeCtx) {
+      rightEdgeCtx.canvas.width = rightEdgeCtx.canvas.height = 1;
+      rightEdgeCtx.canvas.remove();
+      rightEdgeCtx = null;
+    }
+    const miniActive = active && state.widgetEnabled && state.audioWidgetBar && state.widgetStyle !== 'compact_pill';
+    fitCanvas(miniCtx, 0, 0, 224, 22, miniActive ? sharp : 0);
+    audioIdle = false;
+    measureWidget();
   }
 
   let fxW = 1920;
@@ -396,6 +457,9 @@
   }
 
   function stepAndDrawParticles(dt, nowSec, audioBass) {
+    const moving = state.particleDensity > 0 || trails.length > 0 || ripples.length > 0;
+    if (!moving && !fxDirty) return;
+    fxDirty = moving;
     fxCtx.clearRect(0, 0, fxW, fxH);
     const theme = state.activeTheme;
     const densityFactor = (state.particleDensity / 100) * (state.quality === 'balanced' ? 0.55 : 1.0);
@@ -491,13 +555,26 @@
   }
 
   /* ---------- 音频频谱系统（10 款高清暗底描边风格 + 迷你条） ---------- */
+  const arcX = new Float32Array(56), arcY = new Float32Array(56), arcBins = new Uint8Array(56);
+  for (let i = 0; i < 56; i++) {
+    const angle = -Math.PI / 2 + (i / 55 - 0.5) * Math.PI * 0.42;
+    arcX[i] = Math.cos(angle);
+    arcY[i] = Math.sin(angle);
+    arcBins[i] = Math.floor(i * 48 / 55);
+  }
+  const haloX = new Float32Array(64), haloY = new Float32Array(64);
+  for (let i = 0; i < 64; i++) {
+    const angle = i * Math.PI / 32 - Math.PI / 2;
+    haloX[i] = Math.cos(angle);
+    haloY[i] = Math.sin(angle);
+  }
   const AUDIO_BINS = 64;
   const audioSmooth = new Float32Array(AUDIO_BINS);
   const audioTarget = new Float32Array(AUDIO_BINS);
-  let hasExternalAudio = false;
   let lastAudioTime = 0;
 
   function handleAudioSamples(samples) {
+    if (state.isPaused || document.hidden || state.quality === 'eco') return;
     if ((!Array.isArray(samples) && !ArrayBuffer.isView(samples)) || samples.length < 32) return;
     const half = samples.length >> 1;
     let energy = 0;
@@ -509,7 +586,7 @@
       energy += weighted;
     }
     if (energy > 0.06) {
-      hasExternalAudio = true;
+      audioIdle = false;
       lastAudioTime = performance.now();
     }
   }
@@ -521,6 +598,7 @@
   function updateAudioSmooth(dt, nowSec) {
     const age = performance.now() - lastAudioTime;
     const idleFallback = !isWE && age > 2000;
+    const attack = -Math.expm1(-16 * dt), decay = -Math.expm1(-6.5 * dt);
     let bass = 0;
     for (let i = 0; i < AUDIO_BINS; i++) {
       let target = audioTarget[i];
@@ -530,25 +608,20 @@
       } else if (age > 1200) {
         target = 0;
       }
-      const rate = target > audioSmooth[i] ? 16 : 6.5;
-      audioSmooth[i] += (target - audioSmooth[i]) * Math.min(1, dt * rate);
+      audioSmooth[i] += (target - audioSmooth[i]) * (target > audioSmooth[i] ? attack : decay);
       if (i < 10) bass += audioSmooth[i];
     }
     return bass / 10;
   }
 
   function drawAudioVisualizers() {
-    const silent = isWE && audioSmooth.every(v => v < 0.0001);
-    if (silent && spectrumIdle) return;
-    spectrumIdle = silent;
     if (state.audioEnabled && state.audioStyle !== 'none') vizCtx.clearRect(0, 0, stageW, stageH);
     const theme = THEMES[state.activeTheme];
     const barCol = theme.barColor;
 
     // 迷你频谱条（位于桌面时钟组件下方）
     if (state.audioWidgetBar && state.widgetEnabled && state.widgetStyle !== 'compact_pill') {
-      const mw = dom.miniAudioCanvas.width;
-      const mh = dom.miniAudioCanvas.height;
+      const mw = 224, mh = 22;
       miniCtx.clearRect(0, 0, mw, mh);
       const count = 28;
       const step = mw / count;
@@ -583,27 +656,16 @@
     const strokeDark = 'rgba(10, 14, 24, 0.52)';
 
     if (style === 'arc_bottom') {
-      const cx = stageW * 0.5;
-      const cy = stageH + stageH * 0.44;
-      const baseR = stageH * 0.58;
-      const n = 56;
-      const span = Math.PI * 0.42;
-      for (let i = 0; i < n; i++) {
-        const t = i / (n - 1);
-        const ang = -Math.PI / 2 + (t - 0.5) * span;
-        const val = Math.min(1, audioSmooth[Math.floor(t * 48)]);
-        const len = (6 + val * 76 * scale);
-        const x1 = cx + Math.cos(ang) * baseR;
-        const y1 = cy + Math.sin(ang) * baseR;
-        const x2 = cx + Math.cos(ang) * (baseR + len);
-        const y2 = cy + Math.sin(ang) * (baseR + len);
-        vizCtx.strokeStyle = strokeDark;
-        vizCtx.lineWidth = 6;
-        vizCtx.beginPath(); vizCtx.moveTo(x1, y1); vizCtx.lineTo(x2, y2); vizCtx.stroke();
-        vizCtx.strokeStyle = barCol;
-        vizCtx.lineWidth = 3;
-        vizCtx.beginPath(); vizCtx.moveTo(x1, y1); vizCtx.lineTo(x2, y2); vizCtx.stroke();
+      const cx = stageW * 0.5, cy = stageH * 1.44, baseR = stageH * 0.58;
+      vizCtx.beginPath();
+      for (let i = 0; i < 56; i++) {
+        const dx = arcX[i], dy = arcY[i];
+        const len = 6 + Math.min(1, audioSmooth[arcBins[i]]) * 76 * scale;
+        vizCtx.moveTo(cx + dx * baseR, cy + dy * baseR);
+        vizCtx.lineTo(cx + dx * (baseR + len), cy + dy * (baseR + len));
       }
+      vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 6; vizCtx.stroke();
+      vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 3; vizCtx.stroke();
     } else if (style === 'classic_bars') {
       const n = 48;
       const totalW = Math.min(stageW * 0.72, 920 * scale);
@@ -641,97 +703,91 @@
         vizCtx.stroke();
       }
     } else if (style === 'dual_sides' || style === 'side_left' || style === 'side_right') {
-      const n = 36;
-      const hSpan = stageH * 0.56;
-      const startY = (stageH - hSpan) / 2;
-      const step = hSpan / n;
-      const drawLeft = style === 'dual_sides' || style === 'side_left';
-      const drawRight = style === 'dual_sides' || style === 'side_right';
-      for (let i = 0; i < n; i++) {
-        const val = Math.min(1, audioSmooth[Math.floor((i / n) * 46)]);
-        const len = Math.max(4, val * 74 * scale);
-        const y = startY + i * step;
-        if (drawLeft) {
-          vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 6;
-          vizCtx.beginPath(); vizCtx.moveTo(14, y); vizCtx.lineTo(14 + len, y); vizCtx.stroke();
-          vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 3;
-          vizCtx.beginPath(); vizCtx.moveTo(14, y); vizCtx.lineTo(14 + len, y); vizCtx.stroke();
-        }
-        if (drawRight) {
-          vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 6;
-          vizCtx.beginPath(); vizCtx.moveTo(stageW - 14, y); vizCtx.lineTo(stageW - 14 - len, y); vizCtx.stroke();
-          vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 3;
-          vizCtx.beginPath(); vizCtx.moveTo(stageW - 14, y); vizCtx.lineTo(stageW - 14 - len, y); vizCtx.stroke();
-        }
+      // Both edges show the same data. Reuse the path with a reflected transform.
+      const path = new Path2D();
+      const span = stageH * 0.56, startY = (stageH - span) / 2;
+      for (let i = 0; i < 36; i++) {
+        const len = Math.max(4, Math.min(1, audioSmooth[Math.floor(i * 46 / 36)]) * 74 * scale);
+        const y = startY + i * span / 36;
+        path.moveTo(14, y); path.lineTo(14 + len, y);
       }
-    } else if (style === 'top_curtain') {
-      const n = 52;
-      const step = stageW / n;
-      for (let i = 0; i < n; i++) {
-        const val = Math.min(1, audioSmooth[Math.floor((i / n) * 48)]);
-        const len = Math.max(4, val * 78 * scale);
-        const x = i * step + step * 0.5;
-        vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 5;
-        vizCtx.beginPath(); vizCtx.moveTo(x, 0); vizCtx.lineTo(x, len); vizCtx.stroke();
-        vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 2.5;
-        vizCtx.beginPath(); vizCtx.moveTo(x, 0); vizCtx.lineTo(x, len); vizCtx.stroke();
+      if (style === 'side_right') { vizCtx.translate(stageW, 0); vizCtx.scale(-1, 1); }
+      vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 6; vizCtx.stroke(path);
+      vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 3; vizCtx.stroke(path);
+      if (rightEdgeCtx) {
+        const right = rightEdgeCtx;
+        right.clearRect(0, 0, stageW, stageH);
+        right.save();
+        right.translate(stageW, 0); right.scale(-1, 1);
+        right.globalAlpha = vizCtx.globalAlpha;
+        right.lineCap = 'round';
+        right.strokeStyle = strokeDark; right.lineWidth = 6; right.stroke(path);
+        right.strokeStyle = barCol; right.lineWidth = 3; right.stroke(path);
+        right.restore();
       }
-    } else if (style === 'mirror_wave') {
+    } else if (style === 'top_curtain' || style === 'mirror_wave') {
+      const curtain = style === 'top_curtain';
+      const span = curtain ? stageW : Math.min(stageW * 0.68, 860 * scale);
       const cy = stageH - 110;
-      const n = 52;
-      const totalW = Math.min(stageW * 0.68, 860 * scale);
-      const startX = (stageW - totalW) / 2;
-      const step = totalW / n;
-      for (let i = 0; i < n; i++) {
-        const val = Math.min(1, audioSmooth[Math.floor((i / n) * 48)]);
-        const h = Math.max(2, val * 44 * scale);
-        const x = startX + i * step + step * 0.5;
-        vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 6;
-        vizCtx.beginPath(); vizCtx.moveTo(x, cy - h); vizCtx.lineTo(x, cy + h); vizCtx.stroke();
-        vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 3;
-        vizCtx.beginPath(); vizCtx.moveTo(x, cy - h); vizCtx.lineTo(x, cy + h); vizCtx.stroke();
+      vizCtx.beginPath();
+      for (let i = 0; i < 52; i++) {
+        const value = Math.min(1, audioSmooth[Math.floor(i * 48 / 52)]);
+        const x = (stageW - span) * 0.5 + (i + 0.5) * span / 52;
+        const length = curtain ? Math.max(4, value * 78 * scale) : Math.max(2, value * 44 * scale);
+        vizCtx.moveTo(x, curtain ? 0 : cy - length);
+        vizCtx.lineTo(x, curtain ? length : cy + length);
       }
+      vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = curtain ? 5 : 6; vizCtx.stroke();
+      vizCtx.strokeStyle = barCol; vizCtx.lineWidth = curtain ? 2.5 : 3; vizCtx.stroke();
     } else if (style === 'halo_ring') {
-      const cx = stageW * 0.5;
-      const cy = stageH * 0.5;
-      const r = Math.min(stageW, stageH) * 0.30 * scale;
-      const n = 64;
-      for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
-        const val = Math.min(1, audioSmooth[Math.floor((i / n) * 48)]);
-        const len = 5 + val * 58 * scale;
-        const x1 = cx + Math.cos(ang) * r;
-        const y1 = cy + Math.sin(ang) * r;
-        const x2 = cx + Math.cos(ang) * (r + len);
-        const y2 = cy + Math.sin(ang) * (r + len);
-        vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 5;
-        vizCtx.beginPath(); vizCtx.moveTo(x1, y1); vizCtx.lineTo(x2, y2); vizCtx.stroke();
-        vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 2.4;
-        vizCtx.beginPath(); vizCtx.moveTo(x1, y1); vizCtx.lineTo(x2, y2); vizCtx.stroke();
+      const cx = stageW * 0.5, cy = stageH * 0.5, r = Math.min(stageW, stageH) * 0.30 * scale;
+      vizCtx.beginPath();
+      for (let i = 0; i < 64; i++) {
+        const dx = haloX[i], dy = haloY[i];
+        const len = 5 + Math.min(1, audioSmooth[Math.floor(i * 0.75)]) * 58 * scale;
+        vizCtx.moveTo(cx + dx * r, cy + dy * r);
+        vizCtx.lineTo(cx + dx * (r + len), cy + dy * (r + len));
       }
+      vizCtx.strokeStyle = strokeDark; vizCtx.lineWidth = 5; vizCtx.stroke();
+      vizCtx.strokeStyle = barCol; vizCtx.lineWidth = 2.4; vizCtx.stroke();
     }
-
     vizCtx.restore();
   }
 
-  /* ---------- 单视频生命周期控制（杜绝后台双视频解码卡顿！） ---------- */
+  // Keep the original poster until a real video frame is ready. Decode only the active scene.
+  for (const video of [dom.vidShorekeeper, dom.vidSora]) {
+    if (!video) continue;
+    video.addEventListener('playing', () => video.classList.add('ready'));
+    video.addEventListener('error', () => video.classList.remove('ready'));
+  }
+  // Most hosts send saved choices just after page load. Keep posters visible
+  // until then, so a saved still or manual scene never starts the wrong decoder.
+  let awaitingSource = isWE && state.source === 'video';
+  if (awaitingSource) {
+    setTimeout(() => {
+      if (!awaitingSource) return;
+      awaitingSource = false;
+      syncVideoPlayback();
+    }, 160);
+  }
   function syncVideoPlayback() {
-    const canPlayVideo = state.source === 'video' && state.quality !== 'eco' && !state.isPaused && !document.hidden;
+    const canPlayVideo = !awaitingSource && state.source === 'video' && state.quality !== 'eco' && !state.isPaused && !document.hidden;
     const videos = [
       { theme: 'shorekeeper_morning', el: dom.vidShorekeeper },
       { theme: 'sora_noon', el: dom.vidSora }
     ];
     for (const v of videos) {
       if (!v.el) continue;
-      if (canPlayVideo && state.activeTheme === v.theme) {
+      if (canPlayVideo && state.activeTheme === v.theme && (v.el.getAttribute('src') || v.el.querySelector('source[src]'))) {
         if (v.el.preload === 'none') {
           v.el.preload = 'metadata';
           v.el.load();
         }
+        if (!v.el.paused) continue;
         const p = v.el.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } else {
-        try { v.el.pause(); } catch (_) {}
+        if (!v.el.paused) v.el.pause();
       }
     }
   }
@@ -853,7 +909,7 @@
     // 排版自适应
     applyWidgetLayout();
     syncVideoPlayback();
-    spectrumIdle = false;
+    audioIdle = false;
     state.lastThemeApplied = themeId;
   }
 
@@ -909,6 +965,30 @@
     }
   }
 
+  const widgetBox = document.getElementById('widget-root');
+  let widgetWidth = 0, widgetHeight = 0;
+  function measureWidget() {
+    widgetWidth = widgetBox.offsetWidth;
+    widgetHeight = widgetBox.offsetHeight;
+    applyWidgetLayout(getEffectiveHour());
+  }
+  if (window.ResizeObserver) new ResizeObserver(measureWidget).observe(widgetBox);
+  function safeWidgetPosition(x, y, compact, gliding) {
+    const autoX = state.autoLayout && (!compact || state.widgetX === 90);
+    const autoY = compact ? gliding : state.autoLayout;
+    const rail = gliding && state.showTimeRail;
+    const left = rail && x < 45 ? 46 : 16;
+    const right = rail && x >= 45 ? 46 : 16;
+    const top = 62, bottom = state.showDock ? 94 : 16;
+    let scale = Math.max(0.1, state.widgetScale / 100);
+    if (autoX && widgetWidth) scale = Math.min(scale, Math.max(0.1, (stageW - left - right) / widgetWidth));
+    if (autoY && widgetHeight) scale = Math.min(scale, Math.max(0.1, (stageH - top - bottom) / widgetHeight));
+    const hw = widgetWidth * scale / 2, hh = widgetHeight * scale / 2;
+    if (autoX) x = Math.max(left + hw, Math.min(stageW - right - hw, stageW * x / 100)) * 100 / stageW;
+    if (autoY) y = Math.max(top + hh, Math.min(stageH - bottom - hh, stageH * y / 100)) * 100 / stageH;
+    return {x, y, scale};
+  }
+
   function applyWidgetLayout(effectiveHour) {
     const t = THEMES[state.activeTheme] || THEMES.shorekeeper_morning;
     const h = typeof effectiveHour === 'number' ? effectiveHour : getEffectiveHour();
@@ -927,10 +1007,13 @@
 
     const { progress } = computeVerticalGlideY(h);
 
+    const fitted = safeWidgetPosition(x, y, isCapsule, glideActive);
+    x = fitted.x;
+    y = fitted.y;
     const root = document.documentElement;
     root.style.setProperty('--widget-x', `${x}%`);
     root.style.setProperty('--widget-y', `${y.toFixed(2)}%`);
-    root.style.setProperty('--widget-scale', String(state.widgetScale / 100));
+    root.style.setProperty('--widget-scale', String(fitted.scale));
     root.style.setProperty('--widget-opacity', String(state.widgetOpacity / 100));
     root.style.setProperty('--widget-align', align);
     root.style.setProperty('--widget-text-align', textAlign);
@@ -1116,8 +1199,7 @@
     renderTimeRailTicks();
     applyWidgetLayout();
     resizeStage();
-    scheduleLoop();
-    syncVideoPlayback();
+    syncPlayback();
     updateMediaCard();
   }
 
@@ -1174,12 +1256,13 @@
   let lastTrailAt = 0;
 
   window.addEventListener('pointermove', (e) => {
+    if (state.isPaused || document.hidden) return;
     pointerX = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
     pointerY = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
     const now = performance.now();
     if (state.mouseTrail && state.quality !== 'eco' && now - lastTrailAt > 26 && trails.length < 28) {
       lastTrailAt = now;
-      const rect = dom.fxCanvas.getBoundingClientRect();
+      const rect = dom.sceneRig.getBoundingClientRect();
       trails.push({
         x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * fxW,
         y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * fxH,
@@ -1193,9 +1276,10 @@
   }, { passive: true });
 
   dom.stage.addEventListener('pointerdown', (e) => {
+    if (state.isPaused || document.hidden) return;
     if (e.target.closest('#liquid-dock')) return;
     if (!state.clickRipple || state.quality === 'eco' || ripples.length >= 6) return;
-    const rect = dom.fxCanvas.getBoundingClientRect();
+    const rect = dom.sceneRig.getBoundingClientRect();
     ripples.push({
       x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * fxW,
       y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * fxH,
@@ -1323,11 +1407,9 @@
     return p[key] && p[key].value !== undefined ? p[key].value : cur;
   }
 
-  let fpsLimit = 60, nextFrameMs = 0;
   window.wallpaperPropertyListener = {
     applyGeneralProperties(props) {
-      fpsLimit = Math.max(1, Math.min(60, Number(props?.fps) || 60));
-      nextFrameMs = 0;
+      setRate(props?.fps);
     },
     applyUserProperties(props) {
       if (!props) return;
@@ -1339,7 +1421,9 @@
       state.eveningHour = normalizeHour(readVal(props, 'evening_hour', state.eveningHour), 17);
       state.tintIntensity = Number(readVal(props, 'tint_intensity', state.tintIntensity));
       state.quality = readVal(props, 'quality_mode', state.quality);
-      state.source = readVal(props, 'render_source', state.source);
+      if (dom.vidShorekeeper.querySelector('source[src]')) {
+        state.source = readVal(props, 'render_source', state.source);
+      }
       state.showDock = readBool(props, 'show_liquid_dock', state.showDock);
       state.showFps = readBool(props, 'fps_enabled', state.showFps);
 
@@ -1374,8 +1458,10 @@
       state.veilAlpha = Number(readVal(props, 'veil_alpha', state.veilAlpha));
 
       buildTimelineSegments();
-      syncUIVisibility();
+      // Resolve the chosen scene before allowing the first playback request.
       applyTimeAndTheme();
+      if (props.render_source) awaitingSource = false;
+      syncUIVisibility();
       const curT = THEMES[state.activeTheme];
       dom.customText1.textContent = state.customText1.trim() || curT.quote1;
       dom.customText2.textContent = state.customText2.trim() || curT.quote2;
@@ -1384,15 +1470,13 @@
     },
     setPaused(paused) {
       state.isPaused = Boolean(paused);
-      body.classList.toggle('we-paused', state.isPaused);
-      syncVideoPlayback();
-      if (!state.isPaused && state.quality !== 'eco') scheduleLoop();
+      syncPlayback();
     }
   };
 
-  /* ---------- 主渲染循环（支持 60FPS / 30FPS 限帧 / Eco 零 rAF / 暂停休眠） ---------- */
+  /* ---------- 主渲染循环（高刷 / 均衡 30 / Eco 零 rAF / 暂停休眠） ---------- */
   let rafId = 0;
-  let lastFrameMs = 0;
+  let lastFrameMs = 0, elapsedSec = 0;
   let fpsCount = 0;
   let fpsWindowStart = performance.now();
 
@@ -1400,48 +1484,45 @@
     rafId = 0;
     if (state.isPaused || document.hidden || state.quality === 'eco') return;
 
-    const minInterval = 1000 / Math.min(fpsLimit, state.quality === 'balanced' ? 30 : 60);
+    const minInterval = 1000 / (state.quality === 'balanced' ? Math.min(30, fpsLimit) : fpsLimit);
     if (lastFrameMs && nowMs + 0.5 < nextFrameMs) {
       rafId = requestAnimationFrame(tick);
       return;
     }
     nextFrameMs = (lastFrameMs && nowMs - nextFrameMs < minInterval ? nextFrameMs : nowMs) + minInterval;
-    const dt = lastFrameMs ? Math.min(0.1, (nowMs - lastFrameMs) / 1000) : 0.016;
+    const dt = lastFrameMs
+      ? Math.min(Math.max(100, minInterval * 1.5), Math.max(0, nowMs - lastFrameMs)) / 1000
+      : Math.min(1 / 60, minInterval / 1000);
     lastFrameMs = nowMs;
-    const nowSec = nowMs * 0.001;
-
-    // 演示轮播计时
-    if (state.mode === 'demo_cycle' && state.scrubHour === null) {
-      state.demoTimer += dt;
-      if (state.demoTimer >= 12) {
-        state.demoTimer = 0;
-        state.demoIndex = (state.demoIndex + 1) % THEME_ORDER.length;
-        applyTimeAndTheme();
-      }
-    }
+    elapsedSec += dt;
+    const nowSec = elapsedSec;
 
     // 阻尼鼠标景深微视差
-    const ease = Math.min(1, dt * 6);
-    smoothPX += (pointerX - smoothPX) * ease;
-    smoothPY += (pointerY - smoothPY) * ease;
-    const pStr = state.parallaxStrength / 100;
-    if (pStr > 0.01) {
-      const dx = (smoothPX - 0.5) * -18 * pStr;
-      const dy = (smoothPY - 0.5) * -10 * pStr;
-      dom.sceneRig.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0) scale(${rigZoom})`;
-      const wtx = (smoothPX - 0.5) * 8 * pStr;
-      const wty = (smoothPY - 0.5) * 5 * pStr;
-      const rx = (smoothPY - 0.5) * -4 * pStr;
-      const ry = (smoothPX - 0.5) * 5 * pStr;
-      document.documentElement.style.setProperty('--widget-tx', `${wtx.toFixed(1)}px`);
-      document.documentElement.style.setProperty('--widget-ty', `${wty.toFixed(1)}px`);
-      document.documentElement.style.setProperty('--widget-rx', `${rx.toFixed(2)}deg`);
-      document.documentElement.style.setProperty('--widget-ry', `${ry.toFixed(2)}deg`);
+    const ps = state.parallaxStrength / 100;
+    if (ps > 0.01 && (transformDirty || smoothPX !== pointerX || smoothPY !== pointerY)) {
+      const ease = -Math.expm1(-6 * dt);
+      smoothPX += (pointerX - smoothPX) * ease;
+      smoothPY += (pointerY - smoothPY) * ease;
+      if (Math.abs(pointerX - smoothPX) < 0.0005) smoothPX = pointerX;
+      if (Math.abs(pointerY - smoothPY) < 0.0005) smoothPY = pointerY;
+      const dx = (smoothPX - 0.5) * ps, dy = (smoothPY - 0.5) * ps;
+      if (fpsLimit > 24) dom.sceneRig.style.transform = `translate3d(calc(-50% + ${(-18 * dx).toFixed(2)}px), calc(-50% + ${(-10 * dy).toFixed(2)}px), 0) scale(${rigScale})`;
+      // Keep pointer updates local to the widget instead of changing inherited page styles.
+      widgetBox.style.transform =
+        `translate3d(calc(-50% + ${(dx * 8).toFixed(2)}px), calc(-50% + ${(dy * 5).toFixed(2)}px), 0) ` +
+        `scale(var(--widget-scale)) rotateX(${(dy * -4).toFixed(2)}deg) rotateY(${(dx * 5).toFixed(2)}deg)`;
+      transformDirty = false;
     }
 
-    const bass = updateAudioSmooth(dt, nowSec);
+    const bass = audioIdle ? 0 : updateAudioSmooth(dt, nowSec);
     stepAndDrawParticles(dt, nowSec, bass);
-    drawAudioVisualizers();
+    if (!audioIdle) {
+      if (isWE && nowMs - lastAudioTime > 1200 && audioSmooth.every(v => v < 0.0001)) {
+        audioSmooth.fill(0);
+        audioIdle = true;
+      }
+      drawAudioVisualizers();
+    }
 
     if (state.showFps) {
       fpsCount++;
@@ -1458,31 +1539,55 @@
 
   function scheduleLoop() {
     if (!rafId && !state.isPaused && !document.hidden && state.quality !== 'eco') {
-      lastFrameMs = 0;
+      lastFrameMs = nextFrameMs = fpsCount = 0;
+      fpsWindowStart = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
-
-  document.addEventListener('visibilitychange', () => {
+  let demoClock = 0;
+  function clockPulse() {
+    if (state.isPaused || document.hidden) return;
+    const now = performance.now();
+    if (state.mode === 'demo_cycle' && state.scrubHour === null && demoClock) {
+      state.demoTimer += (now - demoClock) / 1000;
+      if (state.demoTimer >= 12) {
+        const steps = Math.floor(state.demoTimer / 12);
+        state.demoTimer %= 12;
+        state.demoIndex = (state.demoIndex + steps) % THEME_ORDER.length;
+        applyTimeAndTheme();
+      }
+    }
+    demoClock = now;
+    updateClock();
+  }
+  function syncPlayback() {
+    const suspended = state.isPaused || document.hidden;
+    body.classList.toggle('we-paused', suspended);
+    if (suspended) demoClock = 0;
+    else if (!demoClock) demoClock = performance.now();
+    if (suspended || state.quality === 'eco' || !state.showFps) {
+      dom.fpsValue.textContent = '— FPS';
+      fpsCount = 0; fpsWindowStart = performance.now();
+    }
     syncVideoPlayback();
-    if (!document.hidden && !state.isPaused && state.quality !== 'eco') scheduleLoop();
-  });
-
+    if (suspended || state.quality === 'eco') {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    } else {
+      scheduleLoop();
+    }
+  }
+  document.addEventListener('visibilitychange', syncPlayback);
   window.addEventListener('resize', resizeStage, { passive: true });
 
   /* ---------- 初始化（支持 ?webpreview=1 纯静态网页展示模式，零 404 加载） ---------- */
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('webpreview') === '1' || window.location.hostname.endsWith('github.io')) {
-    state.source = 'static';
-  }
   initParticles();
   buildTimelineSegments();
   renderTimeRailTicks();
   resizeStage();
   applyTimeAndTheme();
-  applyThemeVisuals(state.activeTheme);
   syncUIVisibility();
   updateClock();
-  setInterval(() => { if (!state.isPaused && !document.hidden) updateClock(); }, 500);
+  setInterval(clockPulse, 500);
   scheduleLoop();
 })();

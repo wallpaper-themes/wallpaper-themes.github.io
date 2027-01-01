@@ -1,12 +1,6 @@
 /* Kimi Wallpaper Engine Runtime v4 — Zero-Readback GPU Optimized (GPL-3.0-or-later)
- * Zero-Readback GPU optimized Wallpaper Engine web wallpaper.
- * Optimizations (100% original video sharpness, zero visual compromise):
- *  - Offscreen pre-rendered bokeh orb & 4-point star sprites (zero shadowBlur per frame)
- *  - Pure normal-alpha time atmosphere & glow (zero CSS filter / mix-blend-mode on live 4K video)
- *  - Direct element transform/opacity writes with idle delta-skipping (zero :root mutations per frame)
- *  - dpr=1 full-screen FX canvas + adaptive FPS throttling (20fps idle / 36fps active; 10fps / 24fps audio)
- *  - Pre-cached constellation node array (zero per-frame allocations)
- *  - Hides underlying 4K static bitmap once live video is playing
+ * Cache sprites and gradients, render the spectrum at display density and
+ * step parallax, particle movement and sound response in elapsed time.
  */
 (() => {
   'use strict';
@@ -100,6 +94,7 @@
   const body = document.body;
   const mediaLayer = document.getElementById('media-layer');
   const ambientGlow = document.getElementById('ambient-glow');
+  const atmosphereLayer = document.getElementById('time-atmosphere') || root;
   const video = document.getElementById('bg-video');
   const fxCanvas = document.getElementById('fx-canvas');
   const fxCtx = fxCanvas.getContext('2d', { alpha: true, desynchronized: true });
@@ -152,9 +147,14 @@
 
   const WEB_PREVIEW = Boolean(window.KIMI_WEB_PREVIEW);
 
+  const query = new URLSearchParams(location.search);
+  const requestedFps = Number(query.get('fps'));
+  const fixedRate = Number.isFinite(requestedFps) && requestedFps > 0;
+  const requestedQuality = query.get('quality');
+
   const state = {
     motionMode: WEB_PREVIEW ? 'static' : 'dynamic',
-    qualityMode: 'ultra',
+    qualityMode: ['ultra', 'balanced', 'eco'].includes(requestedQuality) ? requestedQuality : 'ultra',
     audioMuted: true,
     audioVolume: 35,
     fitMode: 'cover',
@@ -167,7 +167,7 @@
     ultraPolish: true,
     showHud: WEB_PREVIEW ? false : !IN_WALLPAPER_ENGINE,
     paused: false,
-    fpsLimit: 60,
+    fpsLimit: fixedRate ? clamp(requestedFps, 1, 240) : 120,
 
     // 时间氛围
     timeCycleEnabled: true,
@@ -241,8 +241,10 @@
   };
 
   let rafId = null;
-  let lastFrameTs = 0;
-  let lastAudioDrawTs = 0;
+  let lastFrameTs = null, nextFrameTs = 0, cadence = 0, lastGradientTs = -Infinity;
+  let lastAudioDrawTs = null, nextAudioTs = 0, spectrumIdle = false;
+  let spectrumWidth, spectrumHeight, spectrumGradient;
+  let fxWidth, fxHeight, fxDirty = false;
   let clockTimer = null;
   let loreTimer = null;
   let loreIndex = 0;
@@ -252,7 +254,7 @@
   let glyphs = [];
   let trailPoints = [];
   let ripples = [];
-  let lastMouseTs = 0;
+  let lastMouseTs = -Infinity;
   let lastMouseX = -999;
   let lastMouseY = -999;
   let targetNormX = 0;
@@ -261,7 +263,19 @@
   let curNormY = 0;
 
   // 缓存上次写入的几何/透明度值，静止时零 DOM 样式写入
-  let computedZoomScale = 1;
+  function sizeMediaLayer(zoom) {
+    if (!mediaLayer) return;
+    // Render the image/video at the final size. A second scale on the moving
+    // compositor layer would soften the detail of an already resized frame.
+    const dpr = window.devicePixelRatio || 1;
+    const x = Math.ceil(innerWidth * (zoom - 1) * dpr / 2) / dpr;
+    const y = Math.ceil(innerHeight * (zoom - 1) * dpr / 2) / dpr;
+    Object.assign(mediaLayer.style, {
+      left: `-${x}px`, top: `-${y}px`,
+      width: `${innerWidth + 2 * x}px`, height: `${innerHeight + 2 * y}px`
+    });
+  }
+
   let computedWidgetScale = 1;
   let computedWidgetZPx = 0;
   let prevBgX = 9999;
@@ -344,6 +358,7 @@
   const peakDots = new Float32Array(SPEC_BARS);
   let audioEnergy = 0;
   let hasExternalAudio = false;
+  let lastSignalTs = -Infinity, inputEnergy = 0;
   let demoAudioActive = false;
   let demoMediaActive = false;
   let currentPeriodKey = 'night';
@@ -423,7 +438,7 @@
     if (!force && Math.abs(x - prevBgX) < 0.04 && Math.abs(y - prevBgY) < 0.04) return;
     prevBgX = x;
     prevBgY = y;
-    mediaLayer.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${computedZoomScale.toFixed(4)})`;
+    mediaLayer.style.transform = `translate3d(${x.toFixed(3)}px, ${y.toFixed(3)}px, 0)`;
   }
 
   function writeAstroTransform(x, y, force = false) {
@@ -456,8 +471,13 @@
       `rotateX(${tx.toFixed(2)}deg) rotateY(${ty.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
   }
 
-  function writeGlowOpacity(op) {
+  function writeGlowOpacity(op, demo = false) {
     if (!ambientGlow) return;
+    // Let the resting glow share the atmosphere's painted layer. Keep an
+    // opacity layer for the demo and for live audio until its last pulse fades.
+    const pulse = demo || lastSignalTs !== -Infinity || (hasExternalAudio && audioEnergy > 0.02);
+    const hint = pulse && op > 0 && state.qualityMode === 'ultra' ? 'opacity' : '';
+    if (ambientGlow.style.willChange !== hint) ambientGlow.style.willChange = hint;
     if (Math.abs(op - prevGlowOpacity) < 0.008) return;
     prevGlowOpacity = op;
     ambientGlow.style.opacity = op.toFixed(3);
@@ -481,10 +501,10 @@
     const topA = (atm.alpha * 0.92 * s).toFixed(3);
     const midA = (atm.alpha * 0.65 * s).toFixed(3);
     const botA = (atm.alpha * 1.05 * s).toFixed(3);
-    root.style.setProperty('--time-top-rgba', `${Math.round(atm.top[0])}, ${Math.round(atm.top[1])}, ${Math.round(atm.top[2])}, ${topA}`);
-    root.style.setProperty('--time-mid-rgba', `${Math.round(atm.mid[0])}, ${Math.round(atm.mid[1])}, ${Math.round(atm.mid[2])}, ${midA}`);
-    root.style.setProperty('--time-bot-rgba', `${Math.round(atm.bot[0])}, ${Math.round(atm.bot[1])}, ${Math.round(atm.bot[2])}, ${botA}`);
-    body.dataset.period = periodKey;
+    atmosphereLayer.style.setProperty('--time-top-rgba', `${Math.round(atm.top[0])}, ${Math.round(atm.top[1])}, ${Math.round(atm.top[2])}, ${topA}`);
+    atmosphereLayer.style.setProperty('--time-mid-rgba', `${Math.round(atm.mid[0])}, ${Math.round(atm.mid[1])}, ${Math.round(atm.mid[2])}, ${midA}`);
+    atmosphereLayer.style.setProperty('--time-bot-rgba', `${Math.round(atm.bot[0])}, ${Math.round(atm.bot[1])}, ${Math.round(atm.bot[2])}, ${botA}`);
+    if (body.dataset.period !== periodKey) body.dataset.period = periodKey;
     currentPeriodKey = periodKey;
   }
 
@@ -494,11 +514,11 @@
 
   function updateAtmosphere(now = new Date(), cyclePhase = null) {
     if (!state.timeCycleEnabled || state.timeCycleIntensity <= 0) {
-      root.style.setProperty('--time-top-rgba', '0, 0, 0, 0');
-      root.style.setProperty('--time-mid-rgba', '0, 0, 0, 0');
-      root.style.setProperty('--time-bot-rgba', '0, 0, 0, 0');
+      atmosphereLayer.style.setProperty('--time-top-rgba', '0, 0, 0, 0');
+      atmosphereLayer.style.setProperty('--time-mid-rgba', '0, 0, 0, 0');
+      atmosphereLayer.style.setProperty('--time-bot-rgba', '0, 0, 0, 0');
       currentPeriodKey = getRealtimePeriodKey(now);
-      body.dataset.period = currentPeriodKey;
+      if (body.dataset.period !== currentPeriodKey) body.dataset.period = currentPeriodKey;
       return;
     }
 
@@ -528,9 +548,52 @@
   }
 
   // ---------- 布局与组件样式同步（仅在用户修改属性时执行） ----------
+
+  // The original panel is sized for a 16:9 desktop. Fit only its default
+  // placement. Measure its untransformed box when content changes, never in RAF.
+  let panelWidth = 340, panelHeight = 400;
+  if (widgetRoot && window.ResizeObserver) {
+    new ResizeObserver(([entry]) => {
+      const box = entry.borderBoxSize && entry.borderBoxSize[0];
+      const w = Math.ceil(box ? box.inlineSize : widgetRoot.offsetWidth);
+      const h = Math.ceil(box ? box.blockSize : widgetRoot.offsetHeight);
+      if (!w || !h || (w === panelWidth && h === panelHeight)) return;
+      panelWidth = w;
+      panelHeight = h;
+      applyLayoutVars();
+    }).observe(widgetRoot);
+  }
+
+  function placeWidget() {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const stacked = w < 640 && w < h;
+    const prism = CFG.themeVariant === 'prism';
+    let focus = state.focusX;
+    if (focus === CFG.defaultFocusX && state.fitMode === 'cover' && w < 1.12 * h) {
+      // Keep the original 16:9 subject in the visible crop on narrow displays.
+      const source = h * 16 / 9;
+      const target = stacked ? 0.5 : (prism ? 0.22 : 0.70);
+      focus = 100 * (source * (prism ? 0.19 : 0.56) - w * target) / (source - w);
+    }
+    root.style.setProperty('--focus-x', `${clamp(focus, 0, 100)}%`);
+
+    let x = clamp(state.widgetX, 0, 100), y = clamp(state.widgetY, 0, 100);
+    computedWidgetScale = clamp(state.widgetScale, 50, 160) / 100;
+    if (x === DEF.widgetX && y === DEF.widgetY && state.widgetScale === DEF.widgetScale && state.widgetZ === DEF.widgetZ) {
+      const side = Math.min(24, w * 0.07);
+      const top = Math.min(68, h * 0.20), bottom = Math.min(64, h * 0.18);
+      computedWidgetScale = Math.min(1, (w - side * 2) / panelWidth, (h - top - bottom) / panelHeight);
+      const halfW = panelWidth * computedWidgetScale / 2;
+      const halfH = panelHeight * computedWidgetScale / 2;
+      x = clamp(stacked ? w / 2 : x * w / 100, side + halfW, w - side - halfW) * 100 / w;
+      y = clamp(stacked ? h * 0.67 : y * h / 100, top + halfH, h - bottom - halfH) * 100 / h;
+    }
+    root.style.setProperty('--widget-x', `${x}%`);
+    root.style.setProperty('--widget-y', `${y}%`);
+  }
+
   function applyLayoutVars() {
     root.style.setProperty('--fit-mode', state.fitMode);
-    root.style.setProperty('--focus-x', `${clamp(state.focusX, 0, 100)}%`);
     root.style.setProperty('--focus-y', `${clamp(state.focusY, 0, 100)}%`);
 
     const pFactor = clamp(state.mouseParallaxStrength, 0, 200) / 100;
@@ -538,15 +601,12 @@
       (20 * pFactor + 2) / Math.max(1, innerWidth),
       (14 * pFactor + 2) / Math.max(1, innerHeight)
     ) : 1;
-    computedZoomScale = (clamp(state.zoomScale, 100, 135) / 100) * extraScale;
-    computedWidgetScale = clamp(state.widgetScale, 50, 160) / 100;
+    sizeMediaLayer(Math.max(clamp(state.zoomScale, 100, 135) / 100, extraScale));
+    placeWidget();
     computedWidgetZPx = clamp(state.widgetZ, -100, 100) * 2.2;
 
-    root.style.setProperty('--zoom-scale', computedZoomScale.toFixed(4));
     root.style.setProperty('--veil-alpha', (clamp(state.veilOpacity, 0, 60) / 100).toFixed(3));
 
-    root.style.setProperty('--widget-x', `${clamp(state.widgetX, 0, 100)}%`);
-    root.style.setProperty('--widget-y', `${clamp(state.widgetY, 0, 100)}%`);
     root.style.setProperty('--widget-z', `${computedWidgetZPx.toFixed(1)}px`);
     root.style.setProperty('--widget-scale', computedWidgetScale.toFixed(3));
     root.style.setProperty('--widget-opacity', (clamp(state.widgetOpacity, 20, 100) / 100).toFixed(2));
@@ -606,7 +666,7 @@
 
     // 强制同步一次当前 transform（防止缩放/Z 轴变化后静止没刷新）
     if (state.qualityMode !== 'ultra') {
-      if (mediaLayer) mediaLayer.style.transform = `scale(${computedZoomScale.toFixed(4)})`;
+      if (mediaLayer) mediaLayer.style.transform = 'none';
       if (kimiAstrolabe) kimiAstrolabe.style.transform = 'translate(-50%, -50%)';
       if (widgetRoot) widgetRoot.style.transform = `translate(-50%, -50%) scale(${computedWidgetScale.toFixed(3)})`;
       writeGlowOpacity(state.qualityMode === 'balanced' && state.ultraPolish ? 0.55 : 0);
@@ -807,6 +867,7 @@
     const playPromise = video.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
+        if (state.paused || document.hidden || state.motionMode === 'static') return;
         if (!video.muted) {
           video.muted = true;
           video.play().catch(() => {});
@@ -817,6 +878,7 @@
   }
 
   function syncMotionAndQuality() {
+    body.dataset.suspended = String(state.paused || document.hidden);
     body.dataset.motion = state.motionMode;
     body.dataset.quality = state.qualityMode;
     body.dataset.polish = state.qualityMode === 'ultra' && state.ultraPolish ? 'on' : 'off';
@@ -873,34 +935,125 @@
     }
   }
 
-  // ---------- 轻量统一 Canvas 渲染循环（dpr=1 软特效 + 离线精灵缓存 + 自适应帧率） ----------
-  let audioW = 280, audioH = 36, fxDirty = false, previousTick = 0;
-  function resizeCanvases() {
-    // 全屏 FX 画布使用 dpr=1（4 倍更低显存与填充率，视频与字体依然原生 4K 清晰）
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    if (fxCanvas.width !== w || fxCanvas.height !== h) {
-      fxCanvas.width = Math.max(1, w);
-      fxCanvas.height = Math.max(1, h);
-      particles = [];
+  function sampleDemoSpectrum(ts) {
+    const beat = Math.pow(0.5 + 0.5 * Math.sin(ts * 0.0052), 3);
+    const swell = 0.5 + 0.5 * Math.sin(ts * 0.0013);
+    let dSum = 0;
+    for (let i = 0; i < SPEC_BARS; i++) {
+      const norm = i / (SPEC_BARS - 1);
+      const env = Math.sin(norm * Math.PI) * 0.72 + 0.28;
+      const bass = norm < 0.32 ? beat * (1 - norm / 0.32) * 0.42 : 0;
+      const harmonic =
+        0.32 +
+        0.26 * Math.sin(ts * 0.0042 + i * 0.46) * Math.cos(ts * 0.0021 - i * 0.22) +
+        0.16 * Math.sin(ts * 0.0085 - i * 0.71);
+      const val = clamp((harmonic * env + bass) * (0.68 + 0.32 * swell), 0.05, 0.96);
+      rawSpectrum[i] = val;
+      if (i < 12) dSum += val;
     }
-    fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+    return clamp(dSum / 12, 0, 1);
+  }
 
-    if (audioCanvas && audioCtx) {
-      const rect = audioCanvas.getBoundingClientRect();
-      const aw = Math.max(200, Math.round(rect.width || 280));
-      const ah = Math.max(28, Math.round(rect.height || 36));
-      // Keep soft full-screen effects at 1x, but render the fine spectrum at physical resolution.
-      const ratio = clamp(window.devicePixelRatio || 1, 1, 2);
-      audioW = aw;
-      audioH = ah;
-      const pw = Math.round(aw * ratio), ph = Math.round(ah * ratio);
-      if (audioCanvas.width !== pw || audioCanvas.height !== ph) {
-        audioCanvas.width = pw;
-        audioCanvas.height = ph;
+  // Full-screen particles and text keep CSS coordinates. Limit the effect
+  // texture to one 4K surface, independently of the media and clock layers.
+  // Only crop empty margins when both the background and constellation
+  // are stationary. Retain the original pixel grid. Any pointer effect
+  // or unaligned surface uses the full viewport before its first draw.
+  let fxScaleX = 1, fxScaleY = 1, fxLeft = 0, fxRight = 0;
+  function fitStationaryFx(mouseActive) {
+    const narrow = state.motionMode === 'static' && !state.ultraParticles && !state.ultraParallax &&
+      state.kimiElementsEnabled && state.kimiConstellationEnabled && !mouseActive &&
+      fxScaleX === fxScaleY && fxScaleX === (window.devicePixelRatio || 1) && Number.isInteger(32 * fxScaleX);
+    if (!narrow && !fxRight) return;
+    const w = fxWidth, h = fxHeight;
+    let left = 0, right = w, bottom = h;
+    if (narrow) {
+      const region = CFG.constellationRegion;
+      // Glyphs always rise, then wrap to 10px below the region. Reserve
+      // that band from the start. Keep horizontal expansions until the
+      // next interaction so a wrap cannot repeatedly shrink and grow it.
+      let x0 = region.minX * w, x1 = region.maxX * w, y1 = region.maxY * h + 10;
+      for (const v of constellationNodes) {
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y1 = Math.max(y1, v.y);
       }
-      audioCtx.setTransform(pw / aw, 0, 0, ph / ah, 0, 0);
+      for (const v of glyphs) {
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+      }
+      left = Math.max(0, Math.floor((x0 - 40) / 32) * 32);
+      right = Math.min(w, Math.ceil((x1 + 40) / 32) * 32);
+      bottom = Math.min(h, Math.ceil((y1 + 38) / 32) * 32);
+      if (fxRight) {
+        left = Math.min(left, fxLeft);
+        right = Math.max(right, fxRight);
+      }
     }
+    const width = Math.round((right - left) * fxScaleX);
+    const height = Math.round(bottom * fxScaleY);
+    fxRight = narrow ? right : 0;
+    if (!narrow) fxCanvas.style.left = fxCanvas.style.width = fxCanvas.style.height = '';
+    if (left === fxLeft && width === fxCanvas.width && height === fxCanvas.height) return;
+    fxLeft = left;
+    const cap = fxCtx.lineCap;
+    if (fxCanvas.width !== width) fxCanvas.width = width;
+    if (fxCanvas.height !== height) fxCanvas.height = height;
+    if (narrow) {
+      fxCanvas.style.left = left + 'px';
+      fxCanvas.style.width = (right - left) + 'px';
+      fxCanvas.style.height = bottom + 'px';
+    }
+    fxCtx.setTransform(fxScaleX, 0, 0, fxScaleY, -left * fxScaleX, 0);
+    fxCtx.lineCap = cap;
+  }
+
+  function resizeCanvases() {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const dpr = window.devicePixelRatio || 1;
+    const fxRatio = Math.min(dpr, 2, Math.sqrt(3840 * 2160 / (w * h)));
+    const fw = Math.max(1, Math.round(w * fxRatio));
+    const fh = Math.max(1, Math.round(h * fxRatio));
+    if (fxWidth !== w || fxHeight !== h) particles = [];
+    if (!fxRight || fxWidth !== w || fxHeight !== h || fxScaleX !== fw / w || fxScaleY !== fh / h || fxCanvas.width === 1) {
+      if (fxRight) fxCanvas.style.left = fxCanvas.style.width = fxCanvas.style.height = '';
+      fxLeft = fxRight = 0;
+      fxWidth = w;
+      fxHeight = h;
+      fxScaleX = fw / w;
+      fxScaleY = fh / h;
+      if (fxCanvas.width !== fw) fxCanvas.width = fw;
+      if (fxCanvas.height !== fh) fxCanvas.height = fh;
+      fxCtx.setTransform(fxScaleX, 0, 0, fxScaleY, 0, 0);
+    }
+
+    if (!audioCanvas || !audioCtx) return;
+    // A rotated widget's bounding box includes its tilt. Measure the original
+    // spectrum only, and account for widget scale in the backing store.
+    const aw = audioCanvas.clientWidth || 280, ah = audioCanvas.clientHeight || 36;
+    const ratio = clamp(dpr * computedWidgetScale, 1, 4);
+    const pw = Math.round(aw * ratio), ph = Math.round(ah * ratio);
+    if (audioCanvas.width !== pw) audioCanvas.width = pw;
+    if (audioCanvas.height !== ph) audioCanvas.height = ph;
+    audioCtx.setTransform(pw / aw, 0, 0, ph / ah, 0, 0);
+    if (aw !== spectrumWidth || ah !== spectrumHeight) {
+      spectrumWidth = aw;
+      spectrumHeight = ah;
+      const grad = audioCtx.createLinearGradient(0, 0, aw, 0);
+      if (CFG.themeVariant === 'prism') {
+        grad.addColorStop(0, `rgba(${CFG.accentRgb}, 0.15)`);
+        grad.addColorStop(0.38, `rgba(${CFG.accentRgb}, 0.90)`);
+        grad.addColorStop(0.72, `rgba(${CFG.secondaryRgb}, 0.92)`);
+        grad.addColorStop(1, 'rgba(130, 232, 255, 0.95)');
+      } else {
+        grad.addColorStop(0, `rgba(${CFG.accentRgb}, 0.95)`);
+        grad.addColorStop(0.55, 'rgba(132, 168, 255, 0.95)');
+        grad.addColorStop(1, `rgba(${CFG.secondaryRgb}, 0.95)`);
+      }
+      spectrumGradient = grad;
+    }
+    spectrumIdle = false;
+    nextAudioTs = 0;
   }
 
   function createParticles() {
@@ -972,16 +1125,14 @@
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (state.qualityMode !== 'ultra' && fxCanvas.width > 1) {
-      fxCanvas.width = fxCanvas.height = 1;
-    } else if (fxDirty) {
-      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    if (state.qualityMode !== 'ultra') {
+      if (fxCanvas.width !== 1) fxCanvas.width = fxCanvas.height = 1;
+      if (audioCanvas && audioCanvas.width !== 1) audioCanvas.width = audioCanvas.height = 1;
+    } else {
+      if (fxDirty) fxCtx.clearRect(0, 0, fxWidth, fxHeight);
+      if (audioCtx && spectrumWidth) audioCtx.clearRect(0, 0, spectrumWidth, spectrumHeight);
     }
     fxDirty = false;
-    previousTick = 0;
-    if (audioCtx && audioCanvas) {
-      audioCtx.clearRect(0, 0, audioCanvas.width, audioCanvas.height);
-    }
     trailPoints = [];
     ripples = [];
     writeMediaTransform(0, 0, true);
@@ -991,6 +1142,8 @@
   }
 
   function syncFxLoop() {
+    if (!state.mouseTrailEnabled) trailPoints.length = 0;
+    if (!state.mouseClickRipple) ripples.length = 0;
     if (!shouldRunFxLoop()) {
       stopFxLoop();
       return;
@@ -999,91 +1152,71 @@
     resizeCanvases();
     if (particles.length === 0) createParticles();
     if (rafId === null) {
-      lastFrameTs = 0;
-      lastAudioDrawTs = 0;
+      lastFrameTs = lastAudioDrawTs = null;
+      cadence = nextFrameTs = nextAudioTs = 0;
       rafId = requestAnimationFrame(tickFx);
     }
   }
 
-  function drawAudioVisualizer(ts) {
-    if (!audioCtx || !audioCanvas || !state.widgetEnabled || !state.audioBarEnabled) return;
-    // 静音待机时仅 10fps 轻量呼吸，有音频输入时 24fps 丝滑跳动
-    const minInterval = hasExternalAudio && audioEnergy > 0.015 ? 42 : 100;
-    if (ts - lastAudioDrawTs < minInterval - 0.5) return;
-    lastAudioDrawTs = ts - lastAudioDrawTs >= 2 * minInterval ? ts : lastAudioDrawTs + minInterval;
-
-    const w = audioW;
-    const h = audioH;
-    audioCtx.clearRect(0, 0, w, h);
-
-    const t = ts * 0.0018;
-    if (demoAudioActive) {
-      const beat = Math.pow(0.5 + 0.5 * Math.sin(ts * 0.0052), 3);
-      const swell = 0.5 + 0.5 * Math.sin(ts * 0.0013);
-      let dSum = 0;
-      for (let i = 0; i < SPEC_BARS; i++) {
-        const norm = i / (SPEC_BARS - 1);
-        const env = Math.sin(norm * Math.PI) * 0.72 + 0.28;
-        const bass = norm < 0.32 ? beat * (1 - norm / 0.32) * 0.42 : 0;
-        const harmonic =
-          0.32 +
-          0.26 * Math.sin(ts * 0.0042 + i * 0.46) * Math.cos(ts * 0.0021 - i * 0.22) +
-          0.16 * Math.sin(ts * 0.0085 - i * 0.71);
-        const val = clamp((harmonic * env + bass) * (0.68 + 0.32 * swell), 0.05, 0.96);
-        rawSpectrum[i] = val;
-        if (i < 12) dSum += val;
-      }
-      audioEnergy = audioEnergy * 0.72 + clamp(dSum / 12, 0, 1) * 0.28;
+  function drawAudioVisualizer(ts, dt, demo) {
+    const active = hasExternalAudio || demo;
+    if (active) {
+      const target = demo ? sampleDemoSpectrum(ts) : inputEnergy;
+      const retention = demo ? Math.pow(0.72, dt * 0.024) : Math.pow(0.76, dt * 0.030);
+      audioEnergy += (target - audioEnergy) * (1 - retention);
     }
-
+    if (!audioCtx || !state.widgetEnabled || !state.audioBarEnabled || spectrumIdle) return;
+    if (!active && ts + 0.5 < nextAudioTs) return;
+    nextAudioTs = active ? 0 : (ts - nextAudioTs >= 100 ? ts : nextAudioTs) + 100;
+    const elapsed = lastAudioDrawTs == null ? dt : Math.max(0, ts - lastAudioDrawTs);
+    lastAudioDrawTs = ts;
+    const steps = elapsed * (active ? 0.024 : 0.010);
+    const response = 1 - Math.pow(active ? 0.70 : 0.86, steps);
+    const t = ts * 0.0018;
     let sum = 0;
+    let settled = hasExternalAudio && !demo;
     for (let i = 0; i < SPEC_BARS; i++) {
-      const target = hasExternalAudio
+      const target = active
         ? rawSpectrum[i]
         : (0.08 + 0.07 * Math.sin(t + i * 0.42) * Math.sin(t * 0.55 + i * 0.17));
-      smoothSpectrum[i] = lerp(smoothSpectrum[i], target, hasExternalAudio ? 0.30 : 0.14);
-      if (smoothSpectrum[i] > peakDots[i]) peakDots[i] = smoothSpectrum[i];
-      else peakDots[i] = Math.max(smoothSpectrum[i], peakDots[i] - 0.012);
+      smoothSpectrum[i] = lerp(smoothSpectrum[i], target, response);
+      peakDots[i] = Math.max(smoothSpectrum[i], peakDots[i] - 0.012 * steps);
+      if (target > 0 || peakDots[i] >= 0.001) settled = false;
       sum += smoothSpectrum[i];
     }
-    if (!hasExternalAudio) {
-      audioEnergy = (sum / SPEC_BARS) * 0.35;
+    if (!active) audioEnergy = (sum / SPEC_BARS) * 0.35;
+    if (settled) {
+      smoothSpectrum.fill(0);
+      peakDots.fill(0);
+      spectrumIdle = true;
     }
 
+    const w = spectrumWidth, h = spectrumHeight;
+    audioCtx.clearRect(0, 0, w, h);
     if (CFG.themeVariant === 'prism') {
       // 双层描边模拟霓虹柔光，彻底避免 shadowBlur
       const midY = h * 0.72;
-      const grad = audioCtx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, `rgba(${CFG.accentRgb}, 0.15)`);
-      grad.addColorStop(0.38, `rgba(${CFG.accentRgb}, 0.90)`);
-      grad.addColorStop(0.72, `rgba(${CFG.secondaryRgb}, 0.92)`);
-      grad.addColorStop(1, 'rgba(130, 232, 255, 0.95)');
-
-      const traceWave = () => {
-        audioCtx.beginPath();
-        audioCtx.moveTo(0, midY);
-        for (let i = 0; i < SPEC_BARS; i++) {
-          const x = (i / (SPEC_BARS - 1)) * w;
-          const amp = Math.min(1, smoothSpectrum[i] * 1.65) * (h * 0.62);
-          const y = midY - amp;
-          if (i === 0) audioCtx.lineTo(x, y);
-          else {
-            const prevX = ((i - 1) / (SPEC_BARS - 1)) * w;
-            const prevAmp = Math.min(1, smoothSpectrum[i - 1] * 1.65) * (h * 0.62);
-            audioCtx.quadraticCurveTo((prevX + x) * 0.5, midY - prevAmp, x, y);
-          }
+      audioCtx.beginPath();
+      audioCtx.moveTo(0, midY);
+      for (let i = 0; i < SPEC_BARS; i++) {
+        const x = (i / (SPEC_BARS - 1)) * w;
+        const amp = Math.min(1, smoothSpectrum[i] * 1.65) * (h * 0.62);
+        const y = midY - amp;
+        if (i === 0) audioCtx.lineTo(x, y);
+        else {
+          const prevX = ((i - 1) / (SPEC_BARS - 1)) * w;
+          const prevAmp = Math.min(1, smoothSpectrum[i - 1] * 1.65) * (h * 0.62);
+          audioCtx.quadraticCurveTo((prevX + x) * 0.5, midY - prevAmp, x, y);
         }
-      };
+      }
 
       // 外层柔光笔触
-      traceWave();
       audioCtx.strokeStyle = `rgba(${CFG.accentRgb}, 0.28)`;
       audioCtx.lineWidth = 5;
       audioCtx.stroke();
 
       // 内层锐利棱镜笔触
-      traceWave();
-      audioCtx.strokeStyle = grad;
+      audioCtx.strokeStyle = spectrumGradient;
       audioCtx.lineWidth = 1.7;
       audioCtx.stroke();
 
@@ -1103,12 +1236,7 @@
       const gap = 3;
       const barW = Math.max(2, (w - gap * (SPEC_BARS - 1)) / SPEC_BARS);
       const baseLine = h - 3;
-      const grad = audioCtx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, `rgba(${CFG.accentRgb}, 0.95)`);
-      grad.addColorStop(0.55, 'rgba(132, 168, 255, 0.95)');
-      grad.addColorStop(1, `rgba(${CFG.secondaryRgb}, 0.95)`);
-
-      audioCtx.fillStyle = grad;
+      audioCtx.fillStyle = spectrumGradient;
       for (let i = 0; i < SPEC_BARS; i++) {
         const val = clamp(smoothSpectrum[i] * 1.6, 0.04, 1);
         const bh = Math.max(2, val * (h - 7));
@@ -1131,18 +1259,36 @@
     }
     rafId = requestAnimationFrame(tickFx);
 
-    // 自适应帧率：静止 18fps（超省电），鼠标交互时自动升至 30fps（与 WE 默认帧率对齐）
-    const mouseActive = ts - lastMouseTs < 1000 || trailPoints.length > 0 || ripples.length > 0;
-    const capFps = Math.min(state.fpsLimit || 60, mouseActive ? 30 : 18);
-    const minDelta = 1000 / Math.max(10, capFps);
-    if (ts - lastFrameTs < minDelta - 0.5) return;
-    lastFrameTs = ts - lastFrameTs >= 2 * minDelta ? ts : lastFrameTs + minDelta;
-    const dt = previousTick ? clamp(ts - previousTick, 1, 100) : minDelta;
-    previousTick = ts;
+    // A silent host may stop sending samples altogether. Fade the last
+    // signal and return to the low-cost cadence instead of freezing the bars.
+    if (lastSignalTs !== -Infinity && ts - lastSignalTs > 450) {
+      rawSpectrum.fill(0);
+      inputEnergy = 0;
+      lastSignalTs = -Infinity;
+    }
+    const demo = demoAudioActive && !hasExternalAudio && state.widgetEnabled && state.audioBarEnabled;
+    const mouseActive = ts - lastMouseTs < 1000 || trailPoints.length || ripples.length;
+    const active = fixedRate || mouseActive || demo || lastSignalTs !== -Infinity;
+    const capFps = active ? state.fpsLimit : Math.min(18, state.fpsLimit);
+    const minDelta = 1000 / capFps;
+    if (capFps !== cadence) {
+      cadence = capFps;
+      nextFrameTs = lastFrameTs == null ? ts : lastFrameTs + minDelta;
+      if (kimiAstrolabe) {
+        kimiAstrolabe.style.setProperty('--orbit-steps', Math.round(96 * cadence));
+        kimiAstrolabe.style.setProperty('--reverse-steps', Math.round(68 * cadence));
+      }
+    }
+    if (ts + 0.5 < nextFrameTs) return;
+    nextFrameTs = (ts - nextFrameTs >= minDelta ? ts : nextFrameTs) + minDelta;
+    const dt = lastFrameTs == null ? 0 : clamp(ts - lastFrameTs, 0, Math.max(100, minDelta * 1.5));
+    lastFrameTs = ts;
     const drift = dt * 0.018;
     const trailStep = dt * 0.030;
+    drawAudioVisualizer(ts, dt, demo);
 
-    if (isGradientMode()) {
+    if (isGradientMode() && ts - lastGradientTs >= 100) {
+      lastGradientTs = ts;
       updateAtmosphere(new Date());
     }
 
@@ -1152,10 +1298,18 @@
     const wScale = computedWidgetScale * (1 + audioEnergy * reactFactor * 0.85);
 
     if (state.ultraParallax && pFactor > 0) {
-      curNormX = lerp(curNormX, targetNormX, 0.14);
-      curNormY = lerp(curNormY, targetNormY, 0.14);
+      const follow = 1 - Math.pow(0.86, trailStep);
+      curNormX = lerp(curNormX, targetNormX, follow);
+      curNormY = lerp(curNormY, targetNormY, follow);
       const depthBoost = 1 + clamp(state.widgetZ, -100, 100) / 140;
-      writeMediaTransform(-curNormX * 10 * pFactor, -curNormY * 7 * pFactor);
+      const px = -curNormX * 10 * pFactor, py = -curNormY * 7 * pFactor;
+      const dpr = window.devicePixelRatio || 1;
+      // At low frame rates and at rest, keep the image on physical pixels.
+      if (capFps <= 24 || !mouseActive) {
+        writeMediaTransform(Math.round(px * dpr) / dpr, Math.round(py * dpr) / dpr);
+      } else {
+        writeMediaTransform(px, py);
+      }
       writeAstroTransform(curNormX * 5.5 * pFactor, curNormY * 4.0 * pFactor);
       writeWidgetTransform(
         curNormX * 11 * pFactor * depthBoost,
@@ -1172,22 +1326,18 @@
 
     // 2. 柔光呼吸层（仅改 opacity，零 mix-blend-mode）
     if (state.ultraPolish) {
-      writeGlowOpacity(clamp(0.55 + audioEnergy * 0.45, 0.45, 1));
+      writeGlowOpacity(clamp(0.55 + audioEnergy * 0.45, 0.45, 1), demo);
     } else {
       writeGlowOpacity(0);
     }
 
     // 3. 全屏 FX Canvas 绘制（零 shadowBlur，全 sprites drawImage）
-    const w = fxCanvas.width;
-    const h = fxCanvas.height;
-    if (!state.mouseTrailEnabled) trailPoints.length = 0;
+    const w = fxWidth, h = fxHeight;
+    fitStationaryFx(mouseActive);
     if (fxDirty) fxCtx.clearRect(0, 0, w, h);
     fxDirty = state.ultraParticles || (state.kimiElementsEnabled && state.kimiConstellationEnabled) ||
       trailPoints.length > 0 || ripples.length > 0;
-    if (!fxDirty) {
-      drawAudioVisualizer(ts);
-      return;
-    }
+    if (!fxDirty) return;
 
     if (state.kimiElementsEnabled && state.kimiConstellationEnabled) {
       const kAlpha = clamp(state.kimiElementsOpacity, 20, 100) / 100;
@@ -1329,8 +1479,6 @@
       }
     }
 
-    // 4. 音频频谱条（内部自带自适应限帧）
-    drawAudioVisualizer(ts);
   }
 
   // ---------- 事件监听 ----------
@@ -1354,7 +1502,7 @@
   }
 
   window.addEventListener('mousemove', (e) => {
-    if (state.qualityMode !== 'ultra') return;
+    if (state.qualityMode !== 'ultra' || state.paused || document.hidden) return;
     lastMouseTs = performance.now();
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
@@ -1378,7 +1526,7 @@
   }, { passive: true });
 
   window.addEventListener('mousedown', (e) => {
-    if (state.qualityMode !== 'ultra' || !state.mouseClickRipple) return;
+    if (state.qualityMode !== 'ultra' || state.paused || document.hidden || !state.mouseClickRipple) return;
     if (e.target && e.target.closest && e.target.closest('#hud, #preview-console, .preview-back-link')) return;
     lastMouseTs = performance.now();
     ripples.push({
@@ -1488,7 +1636,7 @@
       const b = (p) => Boolean(p.value);
       const n = (p) => Number(p.value);
 
-      if (props.motion_mode) state.motionMode = props.motion_mode.value;
+      if (props.motion_mode) state.motionMode = WEB_PREVIEW ? 'static' : props.motion_mode.value;
       if (props.quality_mode) state.qualityMode = props.quality_mode.value;
       if (props.audio_muted) state.audioMuted = b(props.audio_muted);
       if (props.audio_volume) state.audioVolume = n(props.audio_volume);
@@ -1569,9 +1717,8 @@
       syncMotionAndQuality();
     },
     applyGeneralProperties(props) {
-      if (props && typeof props.fps === 'number' && props.fps > 0) {
-        state.fpsLimit = props.fps;
-      }
+      const fps = Number(props && props.fps);
+      if (Number.isFinite(fps) && fps > 0) state.fpsLimit = clamp(fps, 1, 240);
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
@@ -1582,23 +1729,25 @@
   // 音频监听：仅更新内存数组与能量值，绝不在此回调中触碰 DOM/CSS 变量
   if (typeof window.wallpaperRegisterAudioListener === 'function') {
     window.wallpaperRegisterAudioListener((audioArray) => {
-      if (state.qualityMode !== 'ultra' || state.paused) {
-        audioEnergy = 0;
-        return;
-      }
-      if (!Array.isArray(audioArray) || audioArray.length === 0) return;
+      if (state.qualityMode !== 'ultra' || state.paused || document.hidden || !audioArray || !audioArray.length) return;
       hasExternalAudio = true;
+      let audible = false;
       const half = Math.floor(audioArray.length / 2) || audioArray.length;
       let sum = 0;
       for (let i = 0; i < SPEC_BARS; i++) {
         const idx = Math.min(half - 1, Math.floor((i / SPEC_BARS) * Math.min(half, 48)));
         const l = audioArray[idx] || 0;
-        const r = audioArray[idx + half] || l;
+        const r = audioArray[idx + half] ?? l;
         const v = clamp((l + r) * 0.5, 0, 1);
+        if (v > 0) audible = true;
         rawSpectrum[i] = v;
         if (i < 12) sum += v;
       }
-      audioEnergy = audioEnergy * 0.76 + clamp(sum / 12, 0, 1) * 0.24;
+      if (audible) {
+        spectrumIdle = false;
+        lastSignalTs = performance.now();
+      }
+      inputEnergy = clamp(sum / 12, 0, 1);
     });
   }
 
@@ -1786,13 +1935,13 @@
 
     const setDemoAudio = (enabled) => {
       demoAudioActive = Boolean(enabled);
-      hasExternalAudio = demoAudioActive;
+      spectrumIdle = false;
       if (!demoAudioActive) {
         rawSpectrum.fill(0);
         audioEnergy = 0;
       } else {
         applyProps({ audio_bar_enabled: { value: true }, quality_mode: { value: 'ultra' } });
-        lastAudioDrawTs = 0;
+        lastAudioDrawTs = null;
       }
       syncConsoleUI();
     };

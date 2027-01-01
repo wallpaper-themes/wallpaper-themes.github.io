@@ -8,13 +8,15 @@
 </head>
 <body data-mood="pure_white" data-widget-style="compact_pill" data-quality="ultra">
   <main id="stage" class="stage" aria-label="白花十四行诗｜初音于五色光阴中静立 动态壁纸舞台">
-    <!-- 统一 16:9 锁定舞台：5 张预调色原生 4K .webp 无损层，纯 GPU opacity 连续融合（零运行时滤镜卡顿） -->
+    <!-- 统一 16:9 锁定舞台：5 张预调色原生 4K WebP 色调层，纯 GPU opacity 连续融合（零运行时滤镜卡顿） -->
     <div id="scene-rig" class="scene-rig">
-      <img id="layer-dawn_blue" class="mood-layer miku-breathe" src="assets/miku_01_dawn_blue.webp" alt="清晨 · 朦胧微蓝" decoding="async" />
-      <img id="layer-pure_white" class="mood-layer miku-breathe" src="assets/miku_02_pure_white.webp" alt="朝阳 · 纯白花影" decoding="async" />
-      <img id="layer-golden_yellow" class="mood-layer miku-breathe" src="assets/miku_03_golden_yellow.webp" alt="午后 · 暖阳流金" decoding="async" />
-      <img id="layer-dusk_violet" class="mood-layer miku-breathe" src="assets/miku_04_dusk_violet.webp" alt="暮光 · 紫霞微岚" decoding="async" />
-      <img id="layer-night_blackpurple" class="mood-layer miku-breathe" src="assets/miku_05_night_blackpurple.webp" alt="暗夜 · 黑紫幽月" decoding="async" />
+      <div class="miku-breathe">
+        <img id="layer-dawn_blue" class="mood-layer" src="assets/miku_01_dawn_blue.webp" alt="清晨 · 朦胧微蓝" decoding="async" />
+        <img id="layer-pure_white" class="mood-layer" src="assets/miku_02_pure_white.webp" alt="朝阳 · 纯白花影" decoding="async" />
+        <img id="layer-golden_yellow" class="mood-layer" src="assets/miku_03_golden_yellow.webp" alt="午后 · 暖阳流金" decoding="async" />
+        <img id="layer-dusk_violet" class="mood-layer" src="assets/miku_04_dusk_violet.webp" alt="暮光 · 紫霞微岚" decoding="async" />
+        <img id="layer-night_blackpurple" class="mood-layer" src="assets/miku_05_night_blackpurple.webp" alt="暗夜 · 黑紫幽月" decoding="async" />
+      </div>
 
       <!-- 预烘焙离屏粒子层：微蓝晨雾 / 纯白花瓣 / 暖金浮粉 / 暮紫星尘 / 黑紫幽月星屑 -->
       <canvas id="fx-canvas" class="rig-overlay fx-canvas" aria-hidden="true"></canvas>
@@ -35,7 +37,7 @@
         <span id="mode-badge-tag" class="badge-tag">24H GRADIENT</span>
       </div>
       <div id="fps-badge" class="badge-pill liquid-glass-mini hidden">
-        <span id="fps-value" class="badge-mono">60 FPS</span>
+        <span id="fps-value" class="badge-mono">— FPS</span>
       </div>
     </div>
 
@@ -169,8 +171,8 @@
           <div class="ctrl-group">
             <span class="ctrl-label">画质档位</span>
             <div class="seg-mini">
-              <button type="button" data-quality="ultra" class="seg-btn active">高清60</button>
-              <button type="button" data-quality="balanced" class="seg-btn">流畅30</button>
+              <button type="button" data-quality="ultra" class="seg-btn active">高清高刷</button>
+              <button type="button" data-quality="balanced" class="seg-btn">均衡 30</button>
               <button type="button" data-quality="eco" class="seg-btn">极致省电</button>
             </div>
           </div>
@@ -240,5 +242,17 @@
   </main>
 
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            particle_density: { value: 0 },
+            audio_bar_style: { value: "minimal_line" },
+            parallax_strength: { value: 0 }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

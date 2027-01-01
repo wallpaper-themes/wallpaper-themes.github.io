@@ -12,12 +12,27 @@
   let inEngine = typeof window.wallpaperRegisterAudioListener === 'function' ||
     typeof window.wallpaperRegisterMediaStatusListener === 'function' ||
     /WallpaperEngine/i.test(navigator.userAgent);
-  let paused = false, pending = 0, fps = 60, nextFrame = 0, video = null;
+  const loopSource = document.body.dataset.loop;
+  let awaitingLoop = Boolean(loopSource) && inEngine;
+  const params = new URLSearchParams(location.search);
+  const quality = params.get('quality');
+  const lightPreview = !loopSource && params.get('preset') === 'light';
+  document.body.classList.toggle('light-preview', lightPreview);
+  let paused = false, pending = 0, fps = 120, nextFrame = 0, video = null;
+  function setRate(value) {
+    if (Number.isFinite(+value) && +value > 0) fps = clamp(+value, 1, 240);
+    if (quality === 'balanced') fps = Math.min(30, fps);
+    if (quality === 'eco') fps = Math.min(15, fps);
+    nextFrame = 0;
+    document.body.classList.toggle('low-rate', fps <= 24);
+  }
+  setRate(params.get('fps'));
   const suspended = () => paused || document.hidden;
   const state = {
-    parallax: !reducedMotion,
-    particles: true,
-    formulas: true,
+    parallax: !lightPreview && !reducedMotion && fps > 24,
+    particles: quality !== 'eco' && !reducedMotion,
+    formulas: !lightPreview && quality !== 'eco' && !reducedMotion,
+    loop_enabled: true,
     clock: false,
     panelOpen: false
   };
@@ -82,6 +97,7 @@
     return v < min ? min : v > max ? max : v;
   }
 
+  const formulaCache = new Map();
   function resize() {
     vw = window.innerWidth;
     vh = window.innerHeight;
@@ -90,20 +106,27 @@
     dpr = fx ? Math.min(window.devicePixelRatio || 1, 2,
       Math.sqrt(8294400 / Math.max(1, vw * vh))) : 0;
     if (!fx) {
-      canvas.width = canvas.height = 1;
+      formulaCache.clear();
+      if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
       return;
     }
-    canvas.width = Math.max(1, Math.floor(vw * dpr));
-    canvas.height = Math.max(1, Math.floor(vh * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const width = Math.max(1, Math.round(vw * dpr));
+    const height = Math.max(1, Math.round(vh * dpr));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      formulaCache.clear();
+    }
+    ctx.setTransform(width / Math.max(1, vw), 0, 0, height / Math.max(1, vh), 0, 0);
   }
 
   // Compute object-fit: cover mapped box for the artwork so canvas anchors match the image
   function getArtworkRect() {
     const posX = vw <= 720 ? 0.62 : 0.54;
     const posY = vw <= 720 ? 0.45 : 0.46;
-    const frameW = vw * (state.parallax ? 1.08 : 1);
-    const frameH = vh * (state.parallax ? 1.08 : 1);
+    const overscan = state.parallax ? 1.04 * view.scale : 1;
+    const frameW = vw * overscan;
+    const frameH = vh * overscan;
     const frameLeft = (vw - frameW) / 2;
     const frameTop = (vh - frameH) / 2;
 
@@ -145,6 +168,18 @@
   const twinkles = [];
   const cursorSparks = [];
 
+  const haloSprites = ['255, 222, 146', '192, 166, 255', '242, 168, 212', '158, 240, 226'].map(rgb => {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 48;
+    const g = sprite.getContext('2d');
+    const glow = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+    glow.addColorStop(0, 'rgb(255, 252, 244)');
+    glow.addColorStop(0.35, `rgba(${rgb}, 0.72)`);
+    glow.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 48, 48);
+    return sprite;
+  });
   function initParticles() {
     haloParticles.length = 0;
     hexPrisms.length = 0;
@@ -154,6 +189,7 @@
     const haloCount = vw < 720 ? 48 : 82;
     for (let i = 0; i < haloCount; i++) {
       const band = Math.random();
+      const hue = Math.random();
       haloParticles.push({
         angle: rand(0, Math.PI * 2),
         radius: band < 0.58 ? rand(0.055, 0.165) : rand(0.165, 0.42),
@@ -161,7 +197,7 @@
         radialDrift: rand(-0.008, 0.008),
         size: band < 0.58 ? rand(1.1, 3.0) : rand(0.9, 2.4),
         phase: rand(0, Math.PI * 2),
-        hueType: Math.random(), // <0.52 gold, <0.82 violet, else rose/cyan
+        sprite: haloSprites[hue < 0.52 ? 0 : hue < 0.82 ? 1 : hue < 0.92 ? 2 : 3],
         alpha: rand(0.32, 0.88),
         depth: rand(0.4, 1.35)
       });
@@ -473,21 +509,11 @@
 
       const flicker = 0.55 + 0.45 * Math.sin(t * 1.9 + p.phase);
       const a = p.alpha * flicker;
-      let rgb;
-      if (p.hueType < 0.52) rgb = '255, 222, 146';
-      else if (p.hueType < 0.82) rgb = '192, 166, 255';
-      else if (p.hueType < 0.92) rgb = '242, 168, 212';
-      else rgb = '158, 240, 226';
-
-      const g = ctx.createRadialGradient(px, py, 0, px, py, p.size * 3.1);
-      g.addColorStop(0, `rgba(255, 252, 244, ${a})`);
-      g.addColorStop(0.35, `rgba(${rgb}, ${a * 0.72})`);
-      g.addColorStop(1, `rgba(${rgb}, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, p.size * 3.1, 0, Math.PI * 2);
-      ctx.fill();
+      const radius = p.size * 3.1;
+      ctx.globalAlpha = a;
+      ctx.drawImage(p.sprite, px - radius, py - radius, 2 * radius, 2 * radius);
     }
+    ctx.globalAlpha = 1;
 
     // Floating iridescent hexagonal prisms
     for (let i = 0; i < hexPrisms.length; i++) {
@@ -553,7 +579,10 @@
       drawFourPointStar(x, y, s.size * (0.45 + 0.55 * intensity), color);
     }
 
-    // Cursor micro-sparks
+    // Integrate exponential damping analytically so a burst travels the same distance at 15 and 120 Hz.
+    const drag = -60 * Math.log(0.96);
+    const damping = Math.exp(-drag * dt);
+    const displacement = (1 - damping) / drag;
     for (let i = cursorSparks.length - 1; i >= 0; i--) {
       const sp = cursorSparks[i];
       sp.life -= sp.decay * dt;
@@ -561,9 +590,8 @@
         cursorSparks.splice(i, 1);
         continue;
       }
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      const damping = Math.pow(0.96, 60 * dt);
+      sp.x += sp.vx * displacement;
+      sp.y += sp.vy * displacement;
       sp.vx *= damping;
       sp.vy *= damping;
 
@@ -582,6 +610,52 @@
     }
 
     ctx.restore();
+  }
+
+  // Rasterize each formula once at twice CSS resolution rather than shaping and blurring text each frame.
+  function formulaSprite(f, fontSize) {
+    const saved = formulaCache.get(f.id);
+    if (saved && saved.fontSize === fontSize) return saved;
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
+    g.font = font;
+    const advance = f.type === 'dirichlet' ? 7 * fontSize : g.measureText(f.text).width;
+    const w = Math.ceil(advance + 48);
+    const h = Math.ceil(fontSize * 3 + 48);
+    c.width = w * 2;
+    c.height = h * 2;
+    g.setTransform(2, 0, 0, 2, w, h);
+    g.textBaseline = 'middle';
+    g.fillStyle = `rgb(${f.color})`;
+    g.shadowColor = `rgba(${f.color}, ${f.alpha * 0.85})`;
+    g.shadowBlur = 24;
+    if (f.type === 'dirichlet') {
+      // Stylized stacked summation: ζ(s) = Σ_{n=1}^∞ 1/nˢ
+      g.textAlign = 'left';
+      g.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
+      g.fillText('ζ(s) =', -fontSize * 3.1, 0);
+
+      g.font = `${Math.round(fontSize * 1.48)}px "Cambria Math", "STIX Two Math", Georgia, serif`;
+      g.textAlign = 'center';
+      g.fillText('Σ', fontSize * 0.35, fontSize * 0.04);
+
+      g.font = `${Math.round(fontSize * 0.58)}px "Cambria Math", "STIX Two Math", Georgia, serif`;
+      g.fillText('∞', fontSize * 0.35, -fontSize * 0.88);
+      g.fillText('n=1', fontSize * 0.35, fontSize * 0.96);
+
+      g.textAlign = 'left';
+      g.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
+      g.fillText('1/nˢ', fontSize * 1.08, 0);
+    } else {
+      g.textAlign = 'center';
+      g.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
+      g.fillText(f.text, 0, 0);
+    }
+
+    const label = {canvas:c, w, h, fontSize};
+    formulaCache.set(f.id, label);
+    return label;
   }
 
   function renderFormulas(t) {
@@ -625,33 +699,9 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(f.rot + Math.sin(t * 0.25 + f.phase) * 0.008);
-      ctx.shadowColor = `rgba(${f.color}, ${alpha * 0.85})`;
-      ctx.shadowBlur = 12 + hoverGlow * 28;
-      ctx.fillStyle = `rgba(${f.color}, ${alpha})`;
-
-      if (f.type === 'dirichlet') {
-        // Stylized stacked summation: ζ(s) = Σ_{n=1}^∞ 1/nˢ
-        ctx.textAlign = 'left';
-        ctx.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
-        ctx.fillText('ζ(s) =', -fontSize * 3.1, 0);
-
-        ctx.font = `${Math.round(fontSize * 1.48)}px "Cambria Math", "STIX Two Math", Georgia, serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('Σ', fontSize * 0.35, fontSize * 0.04);
-
-        ctx.font = `${Math.round(fontSize * 0.58)}px "Cambria Math", "STIX Two Math", Georgia, serif`;
-        ctx.fillText('∞', fontSize * 0.35, -fontSize * 0.88);
-        ctx.fillText('n=1', fontSize * 0.35, fontSize * 0.96);
-
-        ctx.textAlign = 'left';
-        ctx.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
-        ctx.fillText('1/nˢ', fontSize * 1.08, 0);
-      } else {
-        ctx.textAlign = 'center';
-        ctx.font = `italic ${fontSize}px "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif`;
-        ctx.fillText(f.text, 0, 0);
-      }
-
+      const label = formulaSprite(f, fontSize);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(label.canvas, -label.w / 2, -label.h / 2, label.w, label.h);
       ctx.restore();
     }
 
@@ -682,7 +732,7 @@
       }
       glassClock.classList.remove('is-hidden');
     } else {
-      glassClock.classList.add('is-hidden');
+      glassClock.classList.toggle('is-hidden', !state.clock);
       if (clockTimer) {
         window.clearInterval(clockTimer);
         clockTimer = null;
@@ -814,7 +864,7 @@
   syncFullscreenUI();
 
   // ---------------- Main Animation Loop ----------------
-  let lastFrame = performance.now();
+  let lastFrame = performance.now(), elapsed = 0;
 
   function schedule() {
     if (!pending && !suspended() && (state.parallax || state.particles || state.formulas)) {
@@ -837,7 +887,10 @@
       video?.pause();
       return;
     }
-    if (video && video.paused && !video.error) {
+    if (video && (awaitingLoop || !state.loop_enabled)) {
+      if (!video.paused) video.pause();
+      document.body.classList.remove('playing');
+    } else if (video && video.paused && !video.error) {
       video.play().catch(() => document.body.classList.remove('playing'));
     }
     nextFrame = 0;
@@ -851,10 +904,11 @@
     schedule();
     if (now + 0.5 < nextFrame) return;
     const interval = 1000 / fps;
-    nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    nextFrame = (!nextFrame || now - nextFrame >= interval ? now : nextFrame) + interval;
+    const dt = Math.min(Math.max(100, interval * 1.5), Math.max(0, now - lastFrame)) / 1000;
     lastFrame = now;
-    const t = now * 0.001;
+    elapsed += dt;
+    const t = elapsed;
 
     // Gentle idle breathing when mouse is stationary or away
     const idleFactor = clamp((now - pointer.lastMove - 1600) / 1800, 0, 1);
@@ -862,7 +916,9 @@
     const breathTy = Math.cos(t * 0.56) * 4.4;
     const breathRx = Math.sin(t * 0.48) * 0.85;
     const breathRy = Math.cos(t * 0.36) * 1.15;
-    const breathScale = 1.032 + Math.sin(t * 0.55) * 0.0085;
+    // Enough margin for rotations and translation on small viewports, without a fixed 11% crop.
+    const minimumScale = Math.max(1.02, 1 + 44 / Math.max(1, vw), 1 + 34 / Math.max(1, vh));
+    const breathScale = minimumScale + 0.006 * (1 + Math.sin(t * 0.55));
 
     let targetCx = pointer.tx;
     let targetCy = pointer.ty;
@@ -908,27 +964,33 @@
   }
 
   function setupEngine() {
-    if (video) return;
+    if (video || !loopSource) return;
     inEngine = true;
     document.body.classList.add('engine');
     state.particles = state.parallax = state.formulas = false;
     video = document.createElement('video');
     video.className = 'artwork loop';
     video.loop = video.muted = video.playsInline = true;
-    video.addEventListener('playing', () => document.body.classList.add('playing'));
+    video.addEventListener('playing', () => {
+      if (state.loop_enabled && !suspended()) document.body.classList.add('playing');
+      else video.pause();
+    });
     video.addEventListener('error', () => document.body.classList.remove('playing'));
-    video.src = './assets/loop.webm';
+    video.preload = 'none';
+    video.src = loopSource;
     artworkEl.after(video);
   }
 
   window.wallpaperPropertyListener = {
     applyGeneralProperties(props) {
-      if (props.fps) fps = clamp(Number(props.fps) || 30, 1, 60);
-      if (!video) { setupEngine(); syncRender(); }
+      setRate(props?.fps);
+      // A preview may request a frame cap without including the private video.
+      if (!video && loopSource) { setupEngine(); syncRender(); }
     },
     applyUserProperties(props) {
-      setupEngine();
-      for (const key of ['clock', 'particles', 'formulas']) {
+      if (loopSource) setupEngine();
+      if (props.loop_enabled) awaitingLoop = false;
+      for (const key of ['clock', 'particles', 'formulas', 'loop_enabled']) {
         if (props[key]) state[key] = Boolean(props[key].value);
       }
       syncRender();
@@ -940,6 +1002,13 @@
   };
   document.addEventListener('visibilitychange', syncRender);
   if (inEngine) setupEngine();
+  if (awaitingLoop) {
+    setTimeout(() => {
+      if (!awaitingLoop) return;
+      awaitingLoop = false;
+      syncRender();
+    }, 160);
+  }
   initParticles();
   syncRender();
 })();

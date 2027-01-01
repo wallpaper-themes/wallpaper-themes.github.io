@@ -20,6 +20,7 @@
         src="assets/static.jpg"
         alt="Kimi 乐之音 琴 静态高清壁纸"
         decoding="async"
+        fetchpriority="high"
       />
       <!-- 网页轻量预览默认静帧模式，不加载 video.webm / video.mp4 以避免 404 -->
       <video
@@ -325,5 +326,17 @@
     };
   </script>
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            motion_mode: { value: "static" },
+            ultra_particles: { value: false },
+            ultra_parallax: { value: false }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

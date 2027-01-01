@@ -15,10 +15,6 @@
   --widget-y: 50%;
   --widget-scale: 1;
   --widget-opacity: 0.97;
-  --widget-tx: 0px;
-  --widget-ty: 0px;
-  --widget-rx: 0deg;
-  --widget-ry: 0deg;
   --veil-alpha: 0;
   --clock-font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --clock-size: 62px;
@@ -97,7 +93,7 @@ html, body {
   top: 50%;
   width: var(--rig-w);
   height: var(--rig-h);
-  transform: translate3d(-50%, -50%, 0) scale(1.03);
+  transform: translate3d(-50%, -50%, 0);
   transform-origin: center center;
   will-change: transform;
 }
@@ -110,14 +106,27 @@ html, body {
   object-fit: cover;
   opacity: 0;
   pointer-events: none;
-  will-change: opacity, transform;
 }
 
 .miku-breathe {
+  position: absolute;
+  inset: 0;
   transform-origin: 48% 42%;
   animation: mikuFloat 22s ease-in-out infinite alternate;
 }
 
+body.we-paused .miku-breathe { animation-play-state: paused; }
+/* A fixed camera needs no overscan. Center through layout to avoid sampling twice.
+   Keep the pointer-reactive clock, trails and click rings on their own paths. */
+body.low-rate .scene-rig, .scene-rig.fixed-rig {
+  left: calc(50% - var(--rig-w) * 0.5);
+  top: calc(50% - var(--rig-h) * 0.5);
+  transform: none;
+  will-change: auto;
+  z-index: 0;
+}
+
+body.low-rate .miku-breathe,
 body[data-quality="eco"] .miku-breathe {
   animation: none;
 }
@@ -342,11 +351,7 @@ body[data-quality="eco"] .liquid-glass-mini {
   top: var(--widget-y);
   width: max-content;
   max-width: 440px;
-  transform:
-    translate3d(calc(-50% + var(--widget-tx)), calc(-50% + var(--widget-ty)), 0)
-    scale(var(--widget-scale))
-    rotateX(var(--widget-rx))
-    rotateY(var(--widget-ry));
+  transform: translate3d(-50%, -50%, 0) scale(var(--widget-scale));
   transform-origin: center center;
   opacity: var(--widget-opacity);
   transition:
@@ -683,6 +688,67 @@ body[data-widget-style="editorial_minimal"] .widget-calendar { display: none !im
   .theme-chip { padding: 5px 8px; font-size: 11px; }
   .compact-pill-view { min-width: 280px; padding: 11px 20px; gap: 12px; }
   .cp-time { font-size: 40px; }
+}
+
+/* Keep time controls reachable on portrait screens and short desktop windows. */
+@media (max-width: 570px), (max-height: 670px) {
+  .liquid-dock { bottom: max(10px, env(safe-area-inset-bottom)); gap: 8px; }
+  .dock-drawer {
+    max-height: calc(100vh - 148px);
+    max-height: calc(100dvh - 148px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .drawer-header { margin-bottom: 20px; }
+  .drawer-title-group { flex-wrap: wrap; }
+}
+@media (max-width: 570px) {
+  .status-badges { top: 12px; left: 10px; gap: 5px; }
+  .badge-pill { padding: 5px 9px; font-size: 11px; gap: 5px; }
+  .badge-tag { font-size: 9px; }
+  #phase-badge { display: none; }
+  #hub-back-pill { top: 12px; right: 10px; padding: 6px 9px; font-size: 11px; }
+  .dock-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(95vw, 448px);
+    gap: 4px;
+    border-radius: 20px;
+    padding: 6px 8px;
+  }
+  .dock-themes {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .theme-chip { justify-content: center; min-width: 0; padding: 6px 2px; gap: 3px; letter-spacing: 0; }
+  .chip-swatch { width: 6px; height: 6px; }
+  .dock-sep { display: none; }
+  .dock-mode-btn, .dock-toggle-btn { justify-content: center; min-height: 30px; padding-block: 5px; }
+  .dock-drawer { width: min(95vw, 448px); padding: 14px 12px; }
+  .drawer-header, .drawer-controls { gap: 8px; }
+  .ctrl-group { flex-wrap: wrap; }
+  .seg-mini { flex-wrap: wrap; border-radius: 14px; }
+  .seg-btn { padding: 5px 7px; }
+  .ctrl-pos-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 12px 8px;
+    padding: 12px 0 4px;
+  }
+  .ctrl-pos-row .glass-slider { width: 100%; min-width: 0; }
+  .ctrl-label-gap { margin-left: 0; }
+}
+@media (max-width: 430px) {
+  .badge-tag { display: none; }
+  .badge-text { white-space: nowrap; text-overflow: ellipsis; max-width: calc(100vw - 234px); overflow: hidden; }
+}
+@media (max-width: 359px) {
+  .theme-chip { font-size: 10px; gap: 2px; }
+  .chip-swatch { width: 5px; height: 5px; }
+  .ctrl-group .seg-btn { font-size: 10.5px; padding: 5px 6px; }
 }
 
 /* ---------- 右上角返回预览总站浮动胶囊 ---------- */

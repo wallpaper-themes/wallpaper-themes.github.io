@@ -116,6 +116,18 @@
 
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+  const params = new URLSearchParams(location.search);
+  const quality = params.get("quality");
+  let fps = 120, nextFrame = 0;
+  function setRate(value) {
+    if (Number.isFinite(+value) && +value > 0) fps = Math.max(1, Math.min(240, +value));
+    if (quality === "balanced") fps = Math.min(30, fps);
+    if (quality === "eco") fps = Math.min(15, fps);
+    nextFrame = 0;
+    document.body.classList.toggle("low-rate", fps <= 24);
+  }
+  setRate(params.get("fps"));
+
   const state = {
     current: 0,
     playing: !reducedMotionQuery.matches,
@@ -123,11 +135,14 @@
     mode: "cinema", // "cinema" | "reel"
     uiVisible: true,
     captionVisible: true,
-    particlesOn: !reducedMotionQuery.matches,
+    particlesOn: !reducedMotionQuery.matches && quality !== "eco",
     infoOpen: false,
     elapsedMs: 0,
     lastFrameTs: 0,
     reelAutoDir: 1,
+    reelFraction: 0,
+    resumeReelAt: 0,
+    animationTime: 0,
     isDraggingReel: false,
     dragStartX: 0,
     dragScrollLeft: 0,
@@ -179,6 +194,7 @@
     if (img && !img.getAttribute("src") && img.dataset.src) {
       img.setAttribute("src", img.dataset.src);
     }
+    return img;
   }
 
   function ensureReelPanelLoaded(index) {
@@ -208,6 +224,16 @@
     });
     ensureSlideLoaded(index - 1);
   }
+
+  // Bound decoded reel surfaces even on the 4K package. Start loading before a panel enters view.
+  const reelObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+    if (state.mode !== "reel") return;
+    for (const entry of entries) {
+      const i = Number(entry.target.dataset.index);
+      if (entry.isIntersecting) ensureReelPanelLoaded(i);
+      else entry.target.querySelector("img").removeAttribute("src");
+    }
+  }, {root: reelViewport, rootMargin: "0px 75%"}) : null;
 
   // ── Build Filmstrip & Panoramic Reel ──
   function buildFilmstrip() {
@@ -348,27 +374,55 @@
     const vpRect = reelViewport.getBoundingClientRect();
     const pLeft = panel.offsetLeft;
     const target = Math.max(0, pLeft - (vpRect.width - panel.offsetWidth) / 2);
+    state.reelFraction = 0;
+    state.resumeReelAt = smooth ? performance.now() + 800 : 0;
     reelViewport.scrollTo({ left: target, behavior: smooth && !reducedMotionQuery.matches ? "smooth" : "auto" });
   }
 
-  function goToScene(targetIndex, options = {}) {
+  let loadGeneration = 0;
+  const leaveTimers = new Map();
+  async function goToScene(targetIndex, options = {}) {
     const nextIdx = (targetIndex + SCENES.length) % SCENES.length;
     const prevIdx = state.current;
     const scene = SCENES[nextIdx];
     const isInitial = Boolean(options.initial);
 
-    preloadNeighbors(nextIdx);
+    const generation = ++loadGeneration;
+    state.elapsedMs = 0;
+    if (state.mode === "cinema") {
+      preloadNeighbors(nextIdx);
+      const target = ensureSlideLoaded(nextIdx);
+      let failed = false;
+      if (!isInitial && target?.decode) {
+        try { await target.decode(); }
+        catch (_) { failed = true; }
+        if (generation !== loadGeneration || state.mode !== "cinema") return;
+      }
+      if (!isInitial && (failed || (target?.complete && !target.naturalWidth))) {
+        // Skip a missing file without getting stuck in a loop if the whole folder is unavailable.
+        const skipped = (options.skipped || 0) + 1;
+        const direction = options.direction || (targetIndex === prevIdx - 1 ? -1 : 1);
+        if (skipped < SCENES.length - 1) return goToScene(nextIdx + direction, {...options, skipped, direction});
+        return;
+      }
+    }
+    if (leaveTimers.has(nextIdx)) {
+      clearTimeout(leaveTimers.get(nextIdx));
+      leaveTimers.delete(nextIdx);
+    }
 
     if (!isInitial && nextIdx !== prevIdx) {
       const prevSlide = slides[prevIdx];
       prevSlide.classList.remove("is-active");
       prevSlide.classList.add("is-leaving");
       prevSlide.setAttribute("aria-hidden", "true");
-      window.setTimeout(() => {
+      leaveTimers.set(prevIdx, window.setTimeout(() => {
+        leaveTimers.delete(prevIdx);
         if (state.current !== prevIdx) {
           prevSlide.classList.remove("is-leaving", "kb-run");
+          if (state.mode === "cinema") preloadNeighbors(state.current);
         }
-      }, 1400);
+      }, fps <= 24 ? 180 : 1400));
     }
 
     const nextSlide = slides[nextIdx];
@@ -411,6 +465,7 @@
   }
 
   function setIntervalMs(ms) {
+    if (!Number.isFinite(ms) || ms < 1000) return;
     state.intervalMs = ms;
     state.elapsedMs = 0;
     syncKenBurnsDuration();
@@ -422,6 +477,7 @@
 
   function setMode(mode) {
     if (state.mode === mode) return;
+    loadGeneration++;
     state.mode = mode;
     app.classList.toggle("mode-cinema", mode === "cinema");
     app.classList.toggle("mode-reel", mode === "reel");
@@ -432,9 +488,13 @@
     progressFill.style.transform = "scaleX(0)";
 
     if (mode === "reel") {
-      SCENES.forEach((_, idx) => ensureReelPanelLoaded(idx));
+      if (reelObserver) reelPanels.forEach(panel => reelObserver.observe(panel));
+      else SCENES.forEach((_, idx) => ensureReelPanelLoaded(idx));
       scrollReelToPanel(state.current, false);
     } else {
+      reelObserver?.disconnect();
+      for (const timer of leaveTimers.values()) clearTimeout(timer);
+      leaveTimers.clear();
       slides.forEach((slide, index) => {
         slide.classList.toggle("is-active", index === state.current);
         slide.classList.remove("is-leaving", "kb-run");
@@ -471,7 +531,7 @@
     state.particlesOn = on;
     resizeCanvas();
     initParticles();
-    drawParticles(performance.now(), 0);
+    drawParticles(state.animationTime, 0);
     app.dataset.particles = on ? "on" : "off";
     btnParticles.classList.toggle("is-active", on);
     btnParticles.setAttribute("aria-pressed", on ? "true" : "false");
@@ -528,6 +588,8 @@
   // Vertical mouse wheel → smooth horizontal pan in reel mode
   reelViewport.addEventListener("wheel", (e) => {
     if (state.mode !== "reel") return;
+    state.resumeReelAt = performance.now() + 700;
+    state.reelFraction = 0;
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       e.preventDefault();
       reelViewport.scrollLeft += e.deltaY * 1.15;
@@ -538,6 +600,7 @@
   reelViewport.addEventListener("pointerdown", (e) => {
     if (state.mode !== "reel") return;
     state.isDraggingReel = true;
+    state.reelFraction = 0;
     state.dragMoved = false;
     state.dragStartX = e.clientX;
     state.dragScrollLeft = reelViewport.scrollLeft;
@@ -551,12 +614,15 @@
     reelViewport.scrollLeft = state.dragScrollLeft - dx;
   });
 
-  window.addEventListener("pointerup", () => {
+  function releaseReel() {
     if (!state.isDraggingReel) return;
     state.isDraggingReel = false;
     reelViewport.classList.remove("is-dragging");
+    state.resumeReelAt = performance.now() + 500;
     window.setTimeout(() => { state.dragMoved = false; }, 60);
-  });
+  }
+  window.addEventListener("pointerup", releaseReel);
+  window.addEventListener("pointercancel", releaseReel);
 
   // Touch swipe on cinema stage
   let touchStartX = null;
@@ -574,7 +640,7 @@
   }, { passive: true });
 
   // ── Main Animation Loop (Progress + Reel Auto-Glide) ──
-  let frame = 0, hostPaused = false, nextFrame = 0, fps = 30;
+  let frame = 0, hostPaused = false;
   function syncLoop() {
     const paused = document.hidden || hostPaused || !state.playing || state.infoOpen;
     app.classList.toggle("suspended", paused);
@@ -590,20 +656,21 @@
   window.wallpaperPropertyListener = {
     setPaused(value) { hostPaused = !!value; syncLoop(); },
     applyGeneralProperties(props) {
-      if (props.fps) fps = Math.max(1, Math.min(60, Number(props.fps) || 30));
+      setRate(props?.fps);
     },
     applyUserProperties(props) {
-      if (props.show_controls) setUIVisible(props.show_controls.value);
+      if (props.show_controls) app.dataset.controls = props.show_controls.value ? "visible" : "hidden";
       if (props.show_caption) setCaptionVisible(props.show_caption.value);
       if (props.snow) setParticlesOn(props.snow.value && !reducedMotionQuery.matches);
       if (props.duration) setIntervalMs(Number(props.duration.value) * 1000);
+      if (props.camera_motion) app.classList.toggle("fixed-camera", !props.camera_motion.value);
     }
   };
   function tick(now) {
     frame = requestAnimationFrame(tick);
     if (now + 0.5 < nextFrame) return;
     const interval = 1000 / fps;
-    nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
+    nextFrame = (!nextFrame || now - nextFrame >= interval ? now : nextFrame) + interval;
     if (!state.lastFrameTs) state.lastFrameTs = now;
     const dt = Math.min(Math.max(100, 2 * interval), now - state.lastFrameTs);
     state.lastFrameTs = now;
@@ -612,15 +679,17 @@
       if (state.mode === "cinema") {
         state.elapsedMs += dt;
         const pct = Math.min(100, (state.elapsedMs / state.intervalMs) * 100);
-        progressFill.style.transform = `scaleX(${pct / 100})`;
+        if (state.uiVisible && app.dataset.controls !== "hidden") progressFill.style.transform = `scaleX(${pct / 100})`;
         if (state.elapsedMs >= state.intervalMs) {
           goToScene(state.current + 1);
         }
-      } else if (state.mode === "reel" && !state.isDraggingReel && !reducedMotionQuery.matches) {
+      } else if (state.mode === "reel" && now >= state.resumeReelAt && !state.isDraggingReel && !reducedMotionQuery.matches) {
         const maxScroll = Math.max(0, reelViewport.scrollWidth - reelViewport.clientWidth);
         if (maxScroll > 0) {
           const speedPxPerSec = 420000 / Math.max(3000, state.intervalMs);
-          let next = reelViewport.scrollLeft + (speedPxPerSec * dt) / 1000 * state.reelAutoDir;
+          // Chromium snaps scrollLeft to device pixels. Carry the remainder at 120/144/240 Hz.
+          const desired = reelViewport.scrollLeft + state.reelFraction + speedPxPerSec * dt / 1000 * state.reelAutoDir;
+          let next = desired;
           if (next >= maxScroll) {
             next = maxScroll;
             state.reelAutoDir = -1;
@@ -629,11 +698,13 @@
             state.reelAutoDir = 1;
           }
           reelViewport.scrollLeft = next;
+          state.reelFraction = next - reelViewport.scrollLeft;
         }
       }
     }
 
-    drawParticles(now, dt);
+    state.animationTime += dt;
+    drawParticles(state.animationTime, dt);
 
   }
 
@@ -651,10 +722,31 @@
       canvas.width = canvas.height = 1;
       return;
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2073600 / Math.max(1, cw * ch)));
-    canvas.width = Math.floor(cw * dpr);
-    canvas.height = Math.floor(ch * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const budget = quality === "balanced" ? 3686400 : 8294400;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / Math.max(1, cw * ch)));
+    canvas.width = Math.max(1, Math.round(cw * dpr));
+    canvas.height = Math.max(1, Math.round(ch * dpr));
+    ctx.setTransform(canvas.width / Math.max(1, cw), 0, 0, canvas.height / Math.max(1, ch), 0, 0);
+  }
+
+  // Quantize only the stars' tiny glow sprites, never the background or snow positions.
+  const stars = new Map();
+  function starSprite(p) {
+    const radius = Math.round(p.r * 4) / 4;
+    const key = p.hue + radius;
+    if (!stars.has(key)) {
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = 64;
+      const g = sprite.getContext("2d");
+      g.fillStyle = `rgb(${p.hue})`;
+      g.shadowColor = `rgba(${p.hue}, 0.75)`;
+      g.shadowBlur = 16;
+      g.beginPath();
+      g.arc(32, 32, radius * 2, 0, Math.PI * 2);
+      g.fill();
+      stars.set(key, sprite);
+    }
+    return stars.get(key);
   }
 
   function createParticle(randomY = false) {
@@ -676,6 +768,7 @@
 
   function initParticles() {
     particles.length = 0;
+    if (!state.particlesOn || reducedMotionQuery.matches) return;
     const count = Math.min(82, Math.max(40, Math.floor((cw * ch) / 24000)));
     for (let i = 0; i < count; i++) {
       particles.push(createParticle(true));
@@ -686,7 +779,11 @@
     if (!ctx) return;
     if (!state.particlesOn || reducedMotionQuery.matches) return;
 
-    ctx.clearRect(0, 0, cw, ch);
+    // Clear all prior footprints before drawing. Include bilinear sampling and antialiasing margins.
+    for (const p of particles) {
+      const pad = p.isStar ? 19 : 6;
+      ctx.clearRect(Math.floor(p.x) - pad, Math.floor(p.y) - pad, pad * 2 + 1, pad * 2 + 1);
+    }
     const sec = dt / 1000;
 
     for (let i = 0; i < particles.length; i++) {
@@ -704,29 +801,24 @@
       const twinkle = 0.65 + 0.35 * Math.sin(now * p.twinkleSpeed + p.twinklePhase);
       const a = Math.max(0.05, Math.min(0.95, p.alpha * twinkle));
 
+      ctx.globalAlpha = a;
       if (p.isStar) {
-        ctx.save();
-        ctx.globalAlpha = a;
-        ctx.fillStyle = `rgb(${p.hue})`;
-        ctx.shadowColor = `rgba(${p.hue}, 0.75)`;
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        if (!p.sprite) p.sprite = starSprite(p);
+        ctx.drawImage(p.sprite, p.x - 16, p.y - 16, 32, 32);
       } else {
         ctx.beginPath();
-        ctx.fillStyle = `rgba(${p.hue}, ${a.toFixed(3)})`;
+        ctx.fillStyle = `rgb(${p.hue})`;
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   window.addEventListener("resize", () => {
     resizeCanvas();
     initParticles();
-    drawParticles(performance.now(), 0);
+    drawParticles(state.animationTime, 0);
     if (state.mode === "reel") syncCurrentFromReelScroll();
   });
 

@@ -1,10 +1,10 @@
-/* 星月夜 · 液态玻璃 4K 原生实时微动主题引擎 v2.0 (GPL-3.0-or-later)
- * - Default: Zero-video-decode WebGL 1.0 single-draw-call 4K engine (<0.5 ms GPU/frame)
+/* 星月夜 · 液态玻璃 实时微动主题引擎 v2.2 (GPL-3.0-or-later)
+ * - Default: WebGL 1.0 single-pass rendering at up to 4K, no video decode
  * - Seamless one-shot cinematic GPU intro (0.0 -> 4.2s): Twilight eyes opening -> hand moon pan -> panoramic reveal
  * - Natural physiological blinking via iris-centered lossless eye_blink_patch.webp
  * - Dual-phase hair flow, crescent moon breathing glow, starlight twinkle, mouse breeze & 3D parallax
  * - CEF ultra-smooth liquid glass: zero SVG feTurbulence, zero preserve-3d thrashing, gated hover glint
- * - Single merged overlay canvas (dpr <= 1.0) with cached gradients & sprites; true 0% idle in static mode
+ * - DPI-aware overlay with cached gradients and sprites. Static mode suspends animation.
  * - Lightweight online preview edition: no external video assets fetched (video mode shown as full-package feature)
  */
 (() => {
@@ -38,6 +38,8 @@
   const videoLite = document.getElementById('video-lite');
   const ovCanvas = document.getElementById('overlay-canvas');
   const ovCtx = ovCanvas.getContext('2d', { alpha: true });
+  const spectrumCanvas = document.getElementById('spectrum-canvas');
+  const spectrumCtx = spectrumCanvas.getContext('2d', { alpha: true });
   const miniCanvas = document.getElementById('mini-audio-canvas');
   const miniCtx = miniCanvas ? miniCanvas.getContext('2d', { alpha: true }) : null;
 
@@ -114,7 +116,7 @@
   }
 
   const state = {
-    motionMode: 'realtime',   // 'realtime' | 'static' | 'video'
+    motionMode: 'realtime',   // 'realtime' | 'static' | 'video' | 'poster'
     introEnabled: true,
     staticPreset: 'moon_gaze',
     mirrorFlip: false,
@@ -167,10 +169,17 @@
     simAudio: false,
 
     paused: false,
-    fpsLimit: 60
+    fpsLimit: 120
   };
 
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function setFrameRate(value) {
+    const hz = Number(value);
+    if (!Number.isFinite(hz) || hz <= 0) return;
+    const limit = clamp(hz, 1, 240);
+    if (limit !== state.fpsLimit) { state.fpsLimit = limit; nextTs = lastTs = fpsAcc = fpsN = 0; }
+  }
+  function ease60(k, dt) { return 1 - Math.pow(1 - k, 60 * dt); }
   function smoothstep(e0, e1, x) {
     const t = clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
     return t * t * (3 - 2 * t);
@@ -198,7 +207,8 @@
   let glUni = {};
   let glReady = false;
   let glTexturesReady = false;
-  let texCountLoaded = 0;
+  let texCountLoaded = 0, glGeneration = 0;
+  let sourceW = 1920, sourceH = 1080;
 
   const VERT_SRC = `
     attribute vec2 aPos;
@@ -210,7 +220,11 @@
   `;
 
   const FRAG_SRC = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
+    #else
+    precision mediump float;
+    #endif
     varying vec2 vUv;
 
     uniform sampler2D uBase;
@@ -219,6 +233,7 @@
 
     uniform vec2 uRes;
     uniform vec2 uImgRes;
+    uniform float uSampleBias;
     uniform float uTime;
     uniform float uMirror;
     uniform float uFitContain;
@@ -261,7 +276,10 @@
       }
 
       // Subtle depth parallax inside shader (zero DOM reflow!)
-      uv += uParallax * (1.0 / max(uZoom, 1.0));
+      // Taper displacement at the border so a stationary frame can use
+      // the complete image, without a permanent zoom or stretched edges.
+      vec2 edge = smoothstep(vec2(0.0), vec2(0.075), min(uv, 1.0 - uv));
+      uv += uParallax * edge * (1.0 / max(uZoom, 1.0));
 
       // Clamp softly near edges to prevent black tearing during hair wave or pan
       vec2 baseUv = clamp(uv, 0.001, 0.999);
@@ -296,7 +314,14 @@
       }
 
       vec2 finalUv = clamp(baseUv + vec2(0.0, breath) + flow * hairW, 0.001, 0.999);
-      vec3 col = texture2D(uBase, finalUv).rgb;
+      // Sharper bilinear reconstruction only when magnifying. Sub-texel
+      // weights stay monotone, with no overshoot or extra texture fetches.
+      vec2 sampleUv = finalUv;
+      if (uSampleBias > 0.0) {
+        vec2 f = fract(finalUv * uImgRes - 0.5);
+        sampleUv += (f * f * (3.0 - 2.0 * f) - f) * uSampleBias / uImgRes;
+      }
+      vec3 col = texture2D(uBase, sampleUv).rgb;
 
       // 3. Natural physiological blinking (iris-centered lossless RGBA patch, zero ghosting!)
       if (uBlink > 0.004) {
@@ -321,12 +346,14 @@
         vec2 cell = floor(gridUv);
         vec2 f = fract(gridUv) - 0.5;
         float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float h2 = fract(sin(dot(cell, vec2(39.346, 11.135))) * 24634.6345);
-        vec2 off = vec2(h - 0.5, h2 - 0.5) * 0.52;
-        float d2 = dot(f - off, f - off);
-        float spark = exp(-d2 * 110.0);
-        float twinkle = smoothstep(0.90, 0.995, h) * spark * (0.45 + 0.55 * sin(uTime * (1.8 + h2 * 2.6) + h * 62.83));
-        col += vec3(0.86, 0.82, 1.0) * twinkle * starW * (0.48 + uAudioEnergy * 0.35);
+        if (h > 0.90) {
+          float h2 = fract(sin(dot(cell, vec2(39.346, 11.135))) * 24634.6345);
+          vec2 off = vec2(h - 0.5, h2 - 0.5) * 0.52;
+          float d2 = dot(f - off, f - off);
+          float spark = exp(-d2 * 110.0);
+          float twinkle = smoothstep(0.90, 0.995, h) * spark * (0.45 + 0.55 * sin(uTime * (1.8 + h2 * 2.6) + h * 62.83));
+          col += vec3(0.86, 0.82, 1.0) * twinkle * starW * (0.48 + uAudioEnergy * 0.35);
+        }
       }
 
       // 6. Soft twilight intro fade-in (0.0 -> 0.55s)
@@ -354,44 +381,55 @@
     return s;
   }
 
-  function loadTexture(unit, url, clampEdge) {
-    const tex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  function fallbackToImage() {
+    glReady = glTexturesReady = false;
+    body.dataset.glReady = 'off';
+    glGeneration++;
+    if (state.motionMode === 'realtime') {
+      finishIntroImmediate();
+      applyUIState();
+    }
+  }
+  glCanvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    fallbackToImage();
+  });
+  glCanvas.addEventListener('webglcontextrestored', () => {
+    glAttempted = false;
+    applyUIState();
+  });
+
+  function loadTexture(unit, url) {
+    const version = glGeneration;
     const img = new Image();
-    if (location.protocol !== 'file:') img.crossOrigin = 'anonymous';
+    img.onerror = () => { if (version === glGeneration) fallbackToImage(); };
     img.onload = () => {
+      if (version !== glGeneration || !gl || gl.isContextLost()) return;
+      if (unit === 0) {
+        sourceW = img.naturalWidth; sourceH = img.naturalHeight;
+        gl.uniform2f(glUni.uImgRes, sourceW, sourceH);
+      }
       gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       } catch (err) {
-        // Local browser previews can block file-based WebGL textures.
-        glReady = false;
-        body.dataset.glReady = 'off';
-        if (state.motionMode === 'realtime') {
-          state.motionMode = 'static';
-          finishIntroImmediate();
-          applyUIState();
-        }
+        // file:// restrictions in some browsers prohibit local texture reads.
+        fallbackToImage();
         return;
       }
+      if (gl.getError() !== gl.NO_ERROR) { fallbackToImage(); return; }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const wrap = clampEdge ? gl.CLAMP_TO_EDGE : gl.CLAMP_TO_EDGE;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-      texCountLoaded++;
-      if (texCountLoaded >= 3) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (++texCountLoaded === 3) {
         glTexturesReady = true;
-        body.dataset.glReady = 'on';
-        renderWebGLFrame(nowTimeSec());
+        renderWebGLFrame(sceneTime);
       }
     };
     img.src = url;
-    return tex;
   }
 
   function initWebGL() {
@@ -404,8 +442,8 @@
         powerPreference: 'low-power',
         preserveDrawingBuffer: false
       }) || glCanvas.getContext('experimental-webgl');
-      if (!gl) return false;
-
+      if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < sourceW) return false;
+      texCountLoaded = 0; glTexturesReady = false;
       const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
       const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
       if (!vs || !fs) return false;
@@ -428,7 +466,7 @@
       gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
       for (const name of [
-        'uBase', 'uMask', 'uBlinkTex', 'uRes', 'uImgRes', 'uTime',
+        'uBase', 'uMask', 'uBlinkTex', 'uRes', 'uImgRes', 'uSampleBias', 'uTime',
         'uMirror', 'uFitContain', 'uZoom', 'uCamCenter', 'uParallax',
         'uMouseUv', 'uMouseVel', 'uHairStrength', 'uGlowEnabled', 'uStarsEnabled',
         'uAudioEnergy', 'uBlink', 'uEyeBounds', 'uIntroDim'
@@ -439,19 +477,17 @@
       gl.uniform1i(glUni.uBase, 0);
       gl.uniform1i(glUni.uMask, 1);
       gl.uniform1i(glUni.uBlinkTex, 2);
-      gl.uniform2f(glUni.uImgRes, 1920.0, 1080.0);
 
       // Load exact metadata if available
       if (location.protocol !== 'file:') fetch('assets/eye_patch_meta.json').then(r => r.json()).then(m => {
         if (m && typeof m.u0 === 'number') eyePatchBounds = m;
       }).catch(() => {});
 
-      loadTexture(0, 'assets/static_moon_gaze.webp', true);
-      loadTexture(1, 'assets/motion_mask.webp', true);
-      loadTexture(2, 'assets/eye_blink_patch.webp', true);
+      loadTexture(0, 'assets/static_moon_gaze.webp');
+      loadTexture(1, 'assets/motion_mask.webp');
+      loadTexture(2, 'assets/eye_blink_patch.webp');
 
       glReady = true;
-      resizeAll();
       return true;
     } catch (e) {
       console.error('WebGL init failed, falling back to static:', e);
@@ -459,10 +495,9 @@
     }
   }
 
-  // ---------- Viewport & Single Merged Overlay Canvas (dpr <= 1.0) ----------
+  // ---------- Viewport and DPI-aware layer sizing ----------
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let ovDpr = 1;
   let cachedArcGrad = null;
   let cachedWaveGrad = null;
   let cachedBlockGrad = null;
@@ -471,41 +506,102 @@
   function rebuildCachedGradients() {
     const rgb = state.audioBarColor;
     cachedColorKey = rgb;
-    cachedArcGrad = ovCtx.createLinearGradient(0, vh, 0, vh - 120);
+    cachedArcGrad = spectrumCtx.createLinearGradient(0, vh, 0, vh - 120);
     cachedArcGrad.addColorStop(0, `rgba(${rgb}, 0.42)`);
     cachedArcGrad.addColorStop(1, 'rgba(255, 245, 255, 0.94)');
 
-    cachedWaveGrad = ovCtx.createLinearGradient(0, vh - 130, 0, vh);
+    cachedWaveGrad = spectrumCtx.createLinearGradient(0, vh - 130, 0, vh);
     cachedWaveGrad.addColorStop(0, `rgba(${rgb}, 0.34)`);
     cachedWaveGrad.addColorStop(1, `rgba(${rgb}, 0.02)`);
 
-    cachedBlockGrad = ovCtx.createLinearGradient(0, vh - 190, 0, vh - 96);
+    cachedBlockGrad = spectrumCtx.createLinearGradient(0, vh - 190, 0, vh - 96);
     cachedBlockGrad.addColorStop(0, 'rgba(255, 240, 255, 0.95)');
     cachedBlockGrad.addColorStop(1, `rgba(${rgb}, 0.45)`);
   }
 
-  function resizeAll() {
-    vw = window.innerWidth;
-    vh = window.innerHeight;
-    // Cap the base layer at its 4K source pixel budget on HiDPI screens.
-    const glScale = state.qualityMode === 'balanced' ? 0.75 : Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3840 * 2160 / Math.max(1, vw * vh))));
-    if (gl && glCanvas) {
-      glCanvas.width = Math.max(2, Math.round(vw * glScale));
-      glCanvas.height = Math.max(2, Math.round(vh * glScale));
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  function setSize(canvas, w, h) {
+    const width = Math.max(1, Math.round(w)), height = Math.max(1, Math.round(h));
+    if (canvas.width === width && canvas.height === height) return;
+    if (canvas === glCanvas) {
+      // Resizing clears the drawing buffer. Keep the image visible until
+      // the next GL draw, including when the host is paused or running at 1 Hz.
+      body.dataset.glReady = 'off';
+      nextTs = 0;
     }
-    // Single merged overlay canvas capped strictly at dpr <= 1.0 (75% less pixel fill!)
-    ovDpr = state.qualityMode === 'balanced' ? 0.85 : 1.0;
-    ovCanvas.width = Math.max(2, Math.round(vw * ovDpr));
-    ovCanvas.height = Math.max(2, Math.round(vh * ovDpr));
-    ovCtx.setTransform(ovDpr, 0, 0, ovDpr, 0, 0);
-    if (miniCtx) {
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
-      miniCanvas.width = Math.round(240 * ratio);
-      miniCanvas.height = Math.round(20 * ratio);
-      miniCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }
+
+  let spectrumActive = false, spectrumIdle = 0;
+  function layoutSpectrum(active) {
+    spectrumActive = active;
+    spectrumIdle = 0;
+    spectrumCanvas.style.display = active ? 'block' : 'none';
+    if (!active) { setSize(spectrumCanvas, 1, 1); return; }
+
+    // Keep the fine strokes at display resolution and allocate only their
+    // largest possible envelope. Ambient sprites have a separate fill budget.
+    const st = state.audioBarStyle;
+    const m = Math.min(vw, vh);
+    let cx = vw / 2, rx = cx, top = 0, bottom = vh;
+    if (st === 'arc_bottom') {
+      rx = 0.65 * (0.44 * m + 92);
+      top = vh - 0.28 * 0.44 * m - 92;
+    } else if (st === 'halo_dense' || st === 'halo_ring') {
+      cx = vw * (state.mirrorFlip ? 0.34 : 0.66);
+      rx = m * (0.33 + 1.1 * 0.08) + 3;
+      top = vh * 0.48 - rx; bottom = vh * 0.48 + rx;
+    } else if (st === 'wave_ocean') {
+      top = vh - 150;
+    } else if (st === 'bold_blocks') {
+      rx = Math.min(vw * 0.22, 330);
+      top = vh - 195; bottom = vh - 96;
+    } else if (st === 'dual_sides' || st === 'side_left' || st === 'side_right') {
+      top = vh * 0.14; bottom = vh * 0.86;
+      if (st !== 'dual_sides') { cx = st === 'side_left' ? 0 : vw; rx = 142; }
+    } else {
+      rx = Math.min(vw * 0.25, 360);
+      top = vh - 178; bottom = vh - 98;
     }
+    const x = Math.max(0, Math.floor(cx - rx - 6)), y = Math.max(0, Math.floor(top - 6));
+    const w = Math.max(1, Math.min(vw, Math.ceil(cx + rx + 6)) - x);
+    const h = Math.max(1, Math.min(vh, Math.ceil(bottom + 6)) - y);
+    Object.assign(spectrumCanvas.style, {left:x + 'px', top:y + 'px', width:w + 'px', height:h + 'px'});
+    const dpr = Math.min(window.devicePixelRatio || 1, state.qualityMode === 'balanced' ? 1 : 2,
+      Math.sqrt(3840 * 2160 / (w * h)));
+    setSize(spectrumCanvas, w * dpr, h * dpr);
+    const sx = spectrumCanvas.width / w, sy = spectrumCanvas.height / h;
+    spectrumCtx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
     rebuildCachedGradients();
+  }
+
+  function resizeAll() {
+    vw = Math.max(1, window.innerWidth);
+    vh = Math.max(1, window.innerHeight);
+    const live = body.dataset.motion !== 'static';
+    const balanced = state.qualityMode === 'balanced';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = Math.sqrt(3840 * 2160 / (vw * vh));
+    // A low requested cadence never reduces spatial resolution.
+    const ratio = balanced ? Math.min(dpr, 1, Math.sqrt(2560 * 1440 / (vw * vh))) : Math.min(dpr, maxDpr);
+    const glScale = live && state.motionMode === 'realtime' && glReady
+      ? ratio : 0;
+    setSize(glCanvas, vw * glScale, vh * glScale);
+    if (glScale) {
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.uniform2f(glUni.uRes, glCanvas.width, glCanvas.height);
+    }
+    const overlay = live && body.dataset.motion !== 'poster' && (state.fxStars || state.mouseTrail || state.mouseRipples);
+    const pixelBudget = balanced ? 1920 * 1080 : 2560 * 1440;
+    const ovScale = overlay ? Math.min(1, dpr, Math.sqrt(pixelBudget / (vw * vh))) : 0;
+    setSize(ovCanvas, vw * ovScale, vh * ovScale);
+    ovCtx.setTransform(ovCanvas.width / vw, 0, 0, ovCanvas.height / vh, 0, 0);
+    if (miniCtx) {
+      const miniDpr = live && state.audioWidgetBar && state.panelVisible ? dpr : 0;
+      setSize(miniCanvas, 240 * miniDpr, 20 * miniDpr);
+      miniCtx.setTransform(miniCanvas.width / 240, 0, 0, miniCanvas.height / 20, 0, 0);
+    }
+    layoutSpectrum(live && state.audioBarEnabled && audioEnergy >= 0.008);
   }
 
   // ---------- Offscreen Pre-rendered Sprites ----------
@@ -575,7 +671,6 @@
   // ---------- One-Shot Seamless Cinematic GPU Intro (0.0 -> 4.2s) ----------
   const INTRO_DUR = 4.20;
   let introActive = false;
-  let introStartMs = 0;
   let introElapsed = 999;
 
   // Natural blinking scheduler
@@ -584,7 +679,7 @@
   let blinkPhase = -1; // >=0 while blinking (0..0.34s)
 
   function startIntro() {
-    if (state.motionMode === 'static') {
+    if (state.motionMode === 'static' || state.motionMode === 'poster') {
       state.motionMode = 'realtime';
     }
     if (state.motionMode === 'video') {
@@ -592,7 +687,7 @@
       unloadLiteVideo();
     }
     introActive = true;
-    introStartMs = performance.now();
+    lastTs = nextTs = 0;
     introElapsed = 0;
     body.dataset.intro = 'playing';
     updateBadgeText();
@@ -637,13 +732,9 @@
     return { zoom, cx, cy, dim: clamp(dim, 0, 1) * 0.88, blink: clamp(iBlink, 0, 1) };
   }
 
-  function nowTimeSec() {
-    return (performance.now() - bootMs) * 0.001;
-  }
-
   // ---------- Render Single WebGL Frame ----------
   function renderWebGLFrame(tSec) {
-    if (!glReady || !glTexturesReady || state.motionMode !== 'realtime' || state.qualityMode === 'eco') return;
+    if (!glReady || !glTexturesReady || state.motionMode !== 'realtime' || state.qualityMode === 'eco' || state.paused || document.hidden) return;
 
     const baseZoom = clamp(state.zoomScale, 100, 135) / 100;
     let camZoom = baseZoom;
@@ -659,12 +750,13 @@
       camZoom = c.zoom * baseZoom; camX = c.cx; camY = c.cy; introDim = c.dim; curBlink = c.blink;
     }
 
-    gl.useProgram(glProg);
-    gl.uniform2f(glUni.uRes, glCanvas.width, glCanvas.height);
+    const fitX = glCanvas.width / sourceW, fitY = glCanvas.height / sourceH;
+    const magnification = camZoom * (state.fitMode === 'contain' ? Math.min(fitX, fitY) : Math.max(fitX, fitY));
+    gl.uniform1f(glUni.uSampleBias, clamp((magnification - 1) * 0.45, 0, 0.48));
     gl.uniform1f(glUni.uTime, tSec);
     gl.uniform1f(glUni.uMirror, state.mirrorFlip ? 1.0 : 0.0);
     gl.uniform1f(glUni.uFitContain, state.fitMode === 'contain' ? 1.0 : 0.0);
-    gl.uniform1f(glUni.uZoom, camZoom * (state.mouseParallax && !introActive && forcedIntroT === null ? 1.018 : 1.0));
+    gl.uniform1f(glUni.uZoom, camZoom);
     gl.uniform2f(glUni.uCamCenter, camX, camY);
 
     const parAmt = (state.mouseParallax && state.qualityMode !== 'eco') ? 0.009 : 0.0;
@@ -680,6 +772,7 @@
     gl.uniform1f(glUni.uIntroDim, introDim);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (body.dataset.glReady !== 'on') body.dataset.glReady = 'on';
   }
 
   // ---------- Preview Edition: Video Mode Disabled (no missing video requests) ----------
@@ -791,10 +884,11 @@
   const rawTargets = new Float32Array(NUM_BARS);
   let audioEnergy = 0;
   let simPhase = 0;
-  let hasLiveAudio = false;
+  let hasLiveAudio = false, lastAudioMs = 0;
 
   function ingestWeAudio(arr) {
-    if (!arr || !arr.length) return;
+    if (!arr || arr.length < 2 || state.paused || document.hidden || body.dataset.motion === 'static') return;
+    lastAudioMs = performance.now();
     const half = Math.min(64, Math.floor(arr.length / 2));
     const sens = clamp(state.audioBarSensitivity, 0.4, 3.0);
     let peak = 0;
@@ -805,6 +899,8 @@
       rawTargets[i] = clamp(Math.pow(v * sens * (i >= 6 && i <= 34 ? 1.32 : 0.92), 0.85), 0, 1.2);
     }
     hasLiveAudio = peak > 0.008;
+    if (body.dataset.motion === 'poster' && hasLiveAudio && !frame &&
+        (state.audioBarEnabled || (state.audioWidgetBar && state.panelVisible))) scheduleTick();
   }
 
   function updateAudio(dt) {
@@ -817,10 +913,14 @@
       }
       hasLiveAudio = true;
     }
+    if (!state.simAudio && lastAudioMs && performance.now() - lastAudioMs >= 900) {
+      lastAudioMs = 0; hasLiveAudio = false; rawTargets.fill(0);
+    }
+    const attack = ease60(0.32, dt), release = ease60(0.14, dt);
     let sum = 0;
     for (let i = 0; i < NUM_BARS; i++) {
       const tgt = rawTargets[i];
-      smoothBins[i] += (tgt - smoothBins[i]) * (tgt > smoothBins[i] ? 0.32 : 0.14);
+      smoothBins[i] += (tgt - smoothBins[i]) * (tgt > smoothBins[i] ? attack : release);
       sum += smoothBins[i];
     }
     audioEnergy = clamp(sum / NUM_BARS, 0, 1);
@@ -832,17 +932,16 @@
     return smoothBins[i0] * (1 - (p - i0)) + smoothBins[i1] * (p - i0);
   }
 
-  // ---------- Single Merged Overlay Renderer (Zero per-frame createLinearGradient!) ----------
+  // ---------- Ambient sprites and pointer effects ----------
   function renderOverlay(dt) {
-    const drawOverlay = state.fxStars || (state.mouseTrail && state.qualityMode === 'ultra' && trail.length) ||
-      ripples.length || (state.audioBarEnabled && audioEnergy >= 0.008);
+    const drawOverlay = body.dataset.motion !== 'poster' &&
+      (state.fxStars || (state.mouseTrail && state.qualityMode === 'ultra' && trail.length) || ripples.length);
     if (overlayDirty) ovCtx.clearRect(0, 0, vw, vh);
     if (miniDirty && miniCtx) miniCtx.clearRect(0, 0, 240, 20);
     overlayDirty = !!drawOverlay;
     miniDirty = false;
     if (state.qualityMode === 'eco') return;
 
-    if (cachedColorKey !== state.audioBarColor) rebuildCachedGradients();
     const rgb = state.audioBarColor;
     const isBal = state.qualityMode === 'balanced';
 
@@ -882,7 +981,7 @@
     if (state.mouseTrail && !isBal && trail.length) {
       for (let i = trail.length - 1; i >= 0; i--) {
         const p = trail[i];
-        p.x += p.vx; p.y += p.vy; p.life -= dt * 2.1;
+        p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.life -= dt * 2.1;
         if (p.life <= 0) { trail.splice(i, 1); continue; }
         ovCtx.globalAlpha = clamp(p.life * 0.78, 0, 1);
         const s = p.size * (1.5 + p.life);
@@ -895,7 +994,7 @@
     if (ripples.length) {
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
-        rp.r += (rp.maxR - rp.r) * 0.085 + 1.4;
+        rp.r += (rp.maxR + 1.4 / 0.085 - rp.r) * ease60(0.085, dt);
         rp.life -= dt * 1.5;
         if (rp.life <= 0) { ripples.splice(i, 1); continue; }
         ovCtx.beginPath();
@@ -906,98 +1005,111 @@
       }
     }
 
-    // 5. Audio Visualizer (skip cleanly when silent to save CPU!)
-    if (!state.audioBarEnabled || audioEnergy < 0.008) return;
+  }
+
+  function renderSpectrum(dt) {
+    if (!state.audioBarEnabled || audioEnergy < 0.008) {
+      if (spectrumActive) {
+        if (spectrumIdle === 0) spectrumCtx.clearRect(0, 0, vw, vh);
+        spectrumIdle += dt;
+        if (spectrumIdle >= 1) layoutSpectrum(false);
+      }
+      return;
+    }
+    if (!spectrumActive) layoutSpectrum(true);
+    else if (cachedColorKey !== state.audioBarColor) rebuildCachedGradients();
+    spectrumIdle = 0;
+    spectrumCtx.clearRect(0, 0, vw, vh);
+    const rgb = state.audioBarColor;
     const alpha = clamp(state.audioBarOpacity, 10, 100) / 100;
     const st = state.audioBarStyle;
-    ovCtx.save();
-    ovCtx.globalAlpha = alpha;
-    ovCtx.lineCap = 'round';
+    spectrumCtx.save();
+    spectrumCtx.globalAlpha = alpha;
+    spectrumCtx.lineCap = 'round';
 
     if (st === 'arc_bottom') {
       const cx = vw * 0.5, r = Math.min(vw, vh) * 0.44, cy = vh + r * 0.72;
       const a0 = -Math.PI * 0.72, a1 = -Math.PI * 0.28, n = 48, maxL = 80;
-      ovCtx.beginPath();
+      spectrumCtx.beginPath();
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1), ang = a0 + (a1 - a0) * t;
         const v = clamp(sampleFreq(Math.abs(t - 0.5) * 1.7), 0, 1.1);
         const cs = Math.cos(ang), sn = Math.sin(ang), l = 4 + v * maxL;
-        ovCtx.moveTo(cx + cs * r, cy + sn * r);
-        ovCtx.lineTo(cx + cs * (r + l), cy + sn * (r + l));
+        spectrumCtx.moveTo(cx + cs * r, cy + sn * r);
+        spectrumCtx.lineTo(cx + cs * (r + l), cy + sn * (r + l));
       }
-      ovCtx.lineWidth = 5.0; ovCtx.strokeStyle = 'rgba(8,5,22,0.52)'; ovCtx.stroke();
-      ovCtx.lineWidth = 2.8; ovCtx.strokeStyle = cachedArcGrad; ovCtx.stroke();
+      spectrumCtx.lineWidth = 5.0; spectrumCtx.strokeStyle = 'rgba(8,5,22,0.52)'; spectrumCtx.stroke();
+      spectrumCtx.lineWidth = 2.8; spectrumCtx.strokeStyle = cachedArcGrad; spectrumCtx.stroke();
     } else if (st === 'halo_dense' || st === 'halo_ring') {
       const hx = state.mirrorFlip ? vw * 0.34 : vw * 0.66, hy = vh * 0.48;
       const n = st === 'halo_dense' ? 96 : 64;
       const baseR = Math.min(vw, vh) * 0.33, maxL = Math.min(vw, vh) * 0.08;
-      ovCtx.beginPath();
+      spectrumCtx.beginPath();
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
         const sym = (i < n / 2 ? i : n - i) / (n / 2);
         const v = clamp(sampleFreq(sym), 0, 1.1);
         const cs = Math.cos(ang), sn = Math.sin(ang), l = 3 + v * maxL;
-        ovCtx.moveTo(hx + cs * baseR, hy + sn * baseR);
-        ovCtx.lineTo(hx + cs * (baseR + l), hy + sn * (baseR + l));
+        spectrumCtx.moveTo(hx + cs * baseR, hy + sn * baseR);
+        spectrumCtx.lineTo(hx + cs * (baseR + l), hy + sn * (baseR + l));
       }
-      ovCtx.lineWidth = st === 'halo_dense' ? 3.8 : 4.8; ovCtx.strokeStyle = 'rgba(8,5,22,0.50)'; ovCtx.stroke();
-      ovCtx.lineWidth = st === 'halo_dense' ? 1.8 : 2.6; ovCtx.strokeStyle = `rgb(${rgb})`; ovCtx.stroke();
+      spectrumCtx.lineWidth = st === 'halo_dense' ? 3.8 : 4.8; spectrumCtx.strokeStyle = 'rgba(8,5,22,0.50)'; spectrumCtx.stroke();
+      spectrumCtx.lineWidth = st === 'halo_dense' ? 1.8 : 2.6; spectrumCtx.strokeStyle = `rgb(${rgb})`; spectrumCtx.stroke();
     } else if (st === 'wave_ocean') {
-      const phase = performance.now() * 0.0014;
-      ovCtx.beginPath(); ovCtx.moveTo(0, vh);
+      const phase = sceneTime * 1.4;
+      spectrumCtx.beginPath(); spectrumCtx.moveTo(0, vh);
       for (let i = 0; i <= 52; i++) {
         const t = i / 52, x = t * vw;
         const v = sampleFreq(Math.abs(t - 0.5) * 1.6);
-        ovCtx.lineTo(x, vh - 26 - v * 96 * (0.35 + 0.65 * Math.sin(t * Math.PI)) + Math.sin(t * 10 + phase) * 8);
+        spectrumCtx.lineTo(x, vh - 26 - v * 96 * (0.35 + 0.65 * Math.sin(t * Math.PI)) + Math.sin(t * 10 + phase) * 8);
       }
-      ovCtx.lineTo(vw, vh); ovCtx.closePath();
-      ovCtx.fillStyle = cachedWaveGrad; ovCtx.fill();
+      spectrumCtx.lineTo(vw, vh); spectrumCtx.closePath();
+      spectrumCtx.fillStyle = cachedWaveGrad; spectrumCtx.fill();
     } else if (st === 'bold_blocks') {
       const n = 24, tw = Math.min(vw * 0.44, 660), step = tw / n, bw = step * 0.62, sx = vw * 0.5 - tw * 0.5, cy = vh - 96;
-      ovCtx.fillStyle = cachedBlockGrad;
+      spectrumCtx.fillStyle = cachedBlockGrad;
       for (let i = 0; i < n; i++) {
         const h = Math.max(5, clamp(sampleFreq(i / (n - 1)), 0, 1.1) * 90);
-        ovCtx.fillRect(sx + i * step, cy - h, bw, h);
+        spectrumCtx.fillRect(sx + i * step, cy - h, bw, h);
       }
     } else if (st === 'dual_sides' || st === 'side_left' || st === 'side_right') {
       const sides = st === 'dual_sides' ? [false, true] : [st === 'side_right'];
       const n = 34, pad = vh * 0.14, step = (vh - pad * 2) / n;
-      ovCtx.beginPath();
+      spectrumCtx.beginPath();
       for (const isR of sides) {
         const ex = isR ? vw - 14 : 14, dir = isR ? -1 : 1;
         for (let i = 0; i < n; i++) {
           const t = i / (n - 1), v = clamp(sampleFreq(Math.abs(t - 0.5) * 1.8), 0, 1.1);
           const y = pad + (i + 0.5) * step;
-          ovCtx.moveTo(ex, y); ovCtx.lineTo(ex + dir * (4 + v * 112), y);
+          spectrumCtx.moveTo(ex, y); spectrumCtx.lineTo(ex + dir * (4 + v * 112), y);
         }
       }
-      ovCtx.lineWidth = 4.6; ovCtx.strokeStyle = 'rgba(8,5,22,0.48)'; ovCtx.stroke();
-      ovCtx.lineWidth = 2.6; ovCtx.strokeStyle = `rgb(${rgb})`; ovCtx.stroke();
+      spectrumCtx.lineWidth = 4.6; spectrumCtx.strokeStyle = 'rgba(8,5,22,0.48)'; spectrumCtx.stroke();
+      spectrumCtx.lineWidth = 2.6; spectrumCtx.strokeStyle = `rgb(${rgb})`; spectrumCtx.stroke();
     } else {
       const tw = Math.min(vw * 0.50, 720), sx = vw * 0.5 - tw * 0.5, cy = vh - 98;
-      ovCtx.beginPath();
+      spectrumCtx.beginPath();
       for (let i = 0; i < NUM_BARS; i++) {
         const t = i / (NUM_BARS - 1), x = sx + t * tw, y = cy - smoothBins[i] * Math.sin(t * Math.PI) * 66;
-        if (i === 0) ovCtx.moveTo(x, y); else ovCtx.lineTo(x, y);
+        if (i === 0) spectrumCtx.moveTo(x, y); else spectrumCtx.lineTo(x, y);
       }
-      ovCtx.lineWidth = 2.4; ovCtx.strokeStyle = `rgb(${rgb})`; ovCtx.stroke();
+      spectrumCtx.lineWidth = 2.4; spectrumCtx.strokeStyle = `rgb(${rgb})`; spectrumCtx.stroke();
     }
-    ovCtx.restore();
+    spectrumCtx.restore();
   }
 
   // ---------- Pointer Handling (Zero idle DOM mutation!) ----------
   let targetMx = 0, targetMy = 0, curMx = 0, curMy = 0;
   let mouseUvX = 0.5, mouseUvY = 0.5;
   let mouseVel = 0, mouseVelSmooth = 0;
-  let lastPanelParX = 999, lastPanelParY = 999;
-  let lastMoveMs = 0;
+  let lastPanelParX = 0, lastPanelParY = 0;
   const glintCards = Array.from(document.querySelectorAll('[data-glint="true"]'));
 
   let pendingGlint = null;
-  let glintScheduled = false;
+  let glintFrame = 0;
   function flushGlint() {
-    glintScheduled = false;
-    if (!pendingGlint || state.qualityMode === 'eco') return;
+    glintFrame = 0;
+    if (!pendingGlint || state.paused || document.hidden || state.qualityMode === 'eco') return;
     const { cx, cy } = pendingGlint;
     for (const el of glintCards) {
       if (el.offsetParent === null) continue;
@@ -1011,6 +1123,7 @@
   }
 
   window.addEventListener('pointermove', (ev) => {
+    if (state.paused || document.hidden) return;
     const nx = ev.clientX / Math.max(1, vw);
     const ny = ev.clientY / Math.max(1, vh);
     const dx = nx - mouseUvX, dy = ny - mouseUvY;
@@ -1018,7 +1131,6 @@
     mouseVel = Math.min(1.5, Math.hypot(dx, dy) * 32.0);
     targetMx = (nx - 0.5) * 2;
     targetMy = (ny - 0.5) * 2;
-    lastMoveMs = performance.now();
 
     if (state.dockMode === 'auto_hide') {
       if (ev.clientY > vh - 90) liquidDock.classList.add('revealed');
@@ -1026,12 +1138,13 @@
     }
 
     pendingGlint = { cx: ev.clientX, cy: ev.clientY };
-    if (!glintScheduled) {
-      glintScheduled = true;
-      requestAnimationFrame(flushGlint);
-    }
+    if (!glintFrame && state.qualityMode !== 'eco') glintFrame = requestAnimationFrame(flushGlint);
 
-    if (state.motionMode !== 'static' && state.mouseTrail && state.qualityMode === 'ultra' && !introActive && Math.random() < 0.5) {
+    if (body.dataset.motion === 'poster') {
+      if (state.mouseParallax && !frame) scheduleTick();
+      return;
+    }
+    if (body.dataset.motion !== 'static' && state.mouseTrail && state.qualityMode === 'ultra' && !introActive && Math.random() < 0.5) {
       trail.push({
         x: ev.clientX, y: ev.clientY,
         vx: (Math.random() - 0.5) * 0.8, vy: -0.35 - Math.random() * 0.5,
@@ -1042,8 +1155,8 @@
   }, { passive: true });
 
   window.addEventListener('pointerdown', (ev) => {
-    if (ev.target.closest('button, input, .liquid-dock, .cal-btn')) return;
-    if (state.motionMode !== 'static' && state.mouseRipples && state.qualityMode !== 'eco') {
+    if (state.paused || document.hidden || ev.target.closest('button, input, .liquid-dock, .cal-btn')) return;
+    if (body.dataset.motion !== 'static' && body.dataset.motion !== 'poster' && state.mouseRipples && state.qualityMode !== 'eco') {
       ripples.push({ x: ev.clientX, y: ev.clientY, r: 8, maxR: 112, life: 1 });
       if (ripples.length > 5) ripples.shift();
     }
@@ -1059,7 +1172,10 @@
   // ---------- Badge & UI Sync ----------
   function updateBadgeText() {
     if (!modeBadgeText) return;
-    if (state.motionMode === 'static') {
+    if (body.dataset.motion === 'poster') {
+      const info = STATIC_ASSETS[state.staticPreset] || STATIC_ASSETS.moon_gaze;
+      modeBadgeText.textContent = `静帧频谱 · ${info.label}`;
+    } else if (body.dataset.motion === 'static') {
       const info = STATIC_ASSETS[state.staticPreset] || STATIC_ASSETS.moon_gaze;
       modeBadgeText.textContent = `静态预览 · ${info.label}`;
     } else if (introActive) {
@@ -1070,19 +1186,26 @@
   }
 
   function applyUIState() {
+    if (body.dataset.quality !== state.qualityMode) nextTs = lastTs = fpsAcc = fpsN = 0;
     body.dataset.quality = state.qualityMode;
-    const still = state.motionMode === 'static' || state.qualityMode === 'eco';
-    body.dataset.motion = still ? 'static' : state.motionMode;
-    if (still) {
-      finishIntroImmediate();
-      if (overlayDirty) ovCtx.clearRect(0, 0, vw, vh);
-      if (miniDirty && miniCtx) miniCtx.clearRect(0, 0, 240, 20);
-      overlayDirty = miniDirty = false;
-      trail.length = ripples.length = 0;
-    } else if (state.motionMode === 'realtime' && !glAttempted) {
+    if (state.motionMode === 'realtime' && state.qualityMode !== 'eco' && !glAttempted) {
       glAttempted = true;
       initWebGL();
     }
+    const still = state.motionMode === 'static' || state.qualityMode === 'eco' ||
+      (state.motionMode === 'realtime' && !glReady);
+    body.dataset.motion = still ? 'static' : state.motionMode;
+    if (state.motionMode === 'poster') {
+      // Keep both frequency meters. Release the full-screen animation surfaces.
+      overlayDirty = false;
+      trail.length = ripples.length = 0;
+    }
+    if (still) {
+      finishIntroImmediate();
+      overlayDirty = miniDirty = false;
+      trail.length = ripples.length = 0;
+    }
+    resizeAll();
     scheduleTick();
     body.dataset.glass = state.glassStyle;
     body.dataset.dock = state.dockMode;
@@ -1095,6 +1218,10 @@
     root.style.setProperty('--glass-alpha', String(clamp(state.glassAlpha, 4, 42) / 100));
     root.style.setProperty('--glass-sat', `${clamp(state.glassSat, 100, 220)}%`);
 
+    if (!state.mouseParallax && (lastPanelParX || lastPanelParY)) {
+      lastPanelParX = lastPanelParY = 0;
+      glassPanel.style.transform = '';
+    }
     const pxVal = state.autoFlipPanel && state.mirrorFlip && state.panelX <= 50 ? 100 - state.panelX : state.panelX;
     root.style.setProperty('--panel-x', `${clamp(pxVal, 8, 92)}%`);
     root.style.setProperty('--panel-y', `${clamp(state.panelY, 12, 88)}%`);
@@ -1117,6 +1244,7 @@
 
     modeBadge.classList.toggle('hidden', !state.modeBadge);
     fpsBadge.classList.toggle('hidden', !state.fpsEnabled);
+    if (still && state.fpsEnabled) fpsValue.textContent = '0 FPS';
     if (!state.mediaEnabled) widgetMedia.classList.add('hidden');
     if (rowVideoAudio) rowVideoAudio.classList.toggle('hidden', state.motionMode !== 'video');
 
@@ -1125,7 +1253,7 @@
     else unloadLiteVideo();
 
     // Sync Dock buttons & Drawer controls
-    const modeLabels = { realtime: '实时', static: '静态', video: '视频' };
+    const modeLabels = { realtime: '实时', static: '静态', video: '视频', poster: '频谱' };
     dockMotionLabel.textContent = modeLabels[state.motionMode] || '实时';
     dockMotion.classList.toggle('active', state.motionMode !== 'static');
     dockStaticLabel.textContent = preset.label;
@@ -1156,22 +1284,22 @@
     updateClock();
     updateBadgeText();
     if (state.motionMode === 'realtime' && glReady && glTexturesReady) {
-      renderWebGLFrame(nowTimeSec());
+      renderWebGLFrame(sceneTime);
     }
   }
 
   // ---------- Event Wiring ----------
   dockMotion.addEventListener('click', () => {
-    const order = ['realtime', 'static'];
+    const order = ['realtime', 'static', 'poster'];
     state.motionMode = order[(order.indexOf(state.motionMode) + 1) % order.length];
-    if (state.motionMode === 'realtime') finishIntroImmediate();
+    finishIntroImmediate();
     applyUIState();
   });
   dockReplay.addEventListener('click', startIntro);
   dockCycleStatic.addEventListener('click', () => {
     const idx = STATIC_KEYS.indexOf(state.staticPreset);
     state.staticPreset = STATIC_KEYS[(idx + 1) % STATIC_KEYS.length];
-    state.motionMode = 'static';
+    if (state.motionMode !== 'poster') state.motionMode = 'static';
     finishIntroImmediate();
     applyUIState();
   });
@@ -1192,15 +1320,19 @@
       const a = btn.dataset.action, v = btn.dataset.val;
       if (a === 'motion') {
         if (v === 'video') {
-          showPreviewToast('轻量视频模式仅完整主题包支持，在线预览请使用实时微动或静态模式');
+          showPreviewToast('轻量视频模式仅完整主题包支持，在线预览可选实时微动、静态或静帧频谱');
           return;
         }
         state.motionMode = v;
         if (v !== 'realtime') finishIntroImmediate();
       }
-      if (a === 'static') { state.staticPreset = v; state.motionMode = 'static'; finishIntroImmediate(); }
+      if (a === 'static') {
+        state.staticPreset = v;
+        if (state.motionMode !== 'poster') state.motionMode = 'static';
+        finishIntroImmediate();
+      }
       if (a === 'glass') { state.glassStyle = v; state.panelVisible = true; }
-      if (a === 'quality') { state.qualityMode = v; resizeAll(); }
+      if (a === 'quality') state.qualityMode = v;
       if (a === 'viz') state.audioBarStyle = v;
       applyUIState();
     });
@@ -1214,7 +1346,7 @@
   btnToggleBlink.addEventListener('click', () => { state.fxBlink = !state.fxBlink; if (!state.fxBlink) blinkVal = 0; applyUIState(); });
   btnToggleGlow.addEventListener('click', () => { state.fxMoonGlow = !state.fxMoonGlow; applyUIState(); });
   btnToggleIntro.addEventListener('click', () => { state.introEnabled = !state.introEnabled; applyUIState(); });
-  btnSimAudio.addEventListener('click', () => { state.simAudio = !state.simAudio; if (!state.simAudio) hasLiveAudio = false; applyUIState(); });
+  btnSimAudio.addEventListener('click', () => { state.simAudio = !state.simAudio; if (!state.simAudio) { rawTargets.fill(0); hasLiveAudio = false; } applyUIState(); });
 
   window.addEventListener('resize', () => { resizeAll(); initStars(); }, { passive: true });
   document.addEventListener('visibilitychange', () => {
@@ -1225,41 +1357,41 @@
     }
   });
 
-  // ---------- Main RAF Loop (True 0% idle in static & eco!) ----------
-  const bootMs = performance.now();
-  let lastTs = 0, fpsAcc = 0, fpsN = 0, fpsLast = 0;
-
+  // ---------- Main loop: pace by wall time, animate by active time ----------
+  let sceneTime = 0, lastTs = 0, fpsAcc = 0, fpsN = 0;
   let frame = 0, nextTs = 0, glAttempted = false, overlayDirty = false, miniDirty = false;
   function scheduleTick() {
-    if (!frame && !document.hidden && !state.paused && state.motionMode !== 'static' && state.qualityMode !== 'eco')
-      frame = requestAnimationFrame(tick);
+    if (document.hidden || state.paused || body.dataset.motion === 'static') {
+      if (frame) cancelAnimationFrame(frame);
+      if (glintFrame) cancelAnimationFrame(glintFrame);
+      frame = glintFrame = lastTs = nextTs = fpsAcc = fpsN = 0;
+      return;
+    }
+    if (!frame) frame = requestAnimationFrame(tick);
   }
   function tick(ts) {
     frame = 0;
     scheduleTick();
-    if (state.paused || document.hidden) return;
-
-    // No continuous canvas draws in static or eco mode.
-    if (state.motionMode === 'static' || state.qualityMode === 'eco') return;
-
-    const targetFps = Math.min(state.fpsLimit || 60, state.qualityMode === 'balanced' ? 30 : 60);
+    if (!frame) return;
+    const targetFps = state.qualityMode === 'balanced' ? Math.min(30, state.fpsLimit) : state.fpsLimit;
     const interval = 1000 / targetFps;
     if (ts + 0.5 < nextTs) return;
-    nextTs = (ts - nextTs >= interval ? ts : nextTs) + interval;
-    const dt = lastTs ? clamp((ts - lastTs) / 1000, 0.008, 0.1) : 1 / 60;
+    nextTs = (!nextTs || ts - nextTs >= interval ? ts : nextTs) + interval;
+    const elapsed = lastTs ? Math.max(0, (ts - lastTs) * 0.001) : 0;
+    const dt = lastTs ? Math.min(elapsed, Math.max(0.25, 1.25 / targetFps)) : 1 / 60;
     lastTs = ts;
+    sceneTime += dt;
 
-    if (state.fpsEnabled) {
-      fpsAcc += dt; fpsN++;
-      if (ts - fpsLast > 500) {
-        fpsValue.textContent = `${Math.round(fpsN / Math.max(0.01, fpsAcc))} FPS`;
-        fpsAcc = 0; fpsN = 0; fpsLast = ts;
+    if (state.fpsEnabled && elapsed) {
+      fpsAcc += elapsed; fpsN++;
+      if (fpsAcc >= 0.5) {
+        fpsValue.textContent = Math.round(fpsN / fpsAcc) + ' FPS';
+        fpsAcc = 0; fpsN = 0;
       }
     }
 
-    // Advance one-shot GPU intro
-    if (introActive) {
-      introElapsed = (ts - introStartMs) * 0.001;
+    if (introActive && glTexturesReady) {
+      introElapsed += dt;
       if (introElapsed >= INTRO_DUR) {
         finishIntroImmediate();
         updateBadgeText();
@@ -1284,27 +1416,38 @@
     }
 
     // Smooth mouse parallax & breeze decay
-    curMx += (targetMx - curMx) * 0.08;
-    curMy += (targetMy - curMy) * 0.08;
-    mouseVel *= 0.90;
-    mouseVelSmooth += (mouseVel - mouseVelSmooth) * 0.18;
+    const parallaxK = ease60(0.08, dt);
+    curMx += (targetMx - curMx) * parallaxK;
+    curMy += (targetMy - curMy) * parallaxK;
+    mouseVel *= Math.pow(0.90, dt * 60);
+    mouseVelSmooth += (mouseVel - mouseVelSmooth) * ease60(0.18, dt);
 
-    // Gate panel CSS writes strictly to active movement (ZERO idle DOM mutations!)
-    if (state.mouseParallax && (ts - lastMoveMs < 420 || Math.abs(curMx - lastPanelParX / -8) > 0.005)) {
+    // Track both axes until the rounded parallax offsets settle.
+    if (state.mouseParallax) {
       const px = Math.round(-curMx * 80) / 10;
       const py = Math.round(-curMy * 50) / 10;
-      if (Math.abs(px - lastPanelParX) > 0.08 || Math.abs(py - lastPanelParY) > 0.08) {
+      if (px !== lastPanelParX || py !== lastPanelParY) {
         lastPanelParX = px; lastPanelParY = py;
-        root.style.setProperty('--panel-par-x', `${px.toFixed(1)}px`);
-        root.style.setProperty('--panel-par-y', `${py.toFixed(1)}px`);
+        glassPanel.style.transform = `translate3d(calc(-50% + ${px}px), calc(-50% + ${py}px), 0) scale(var(--panel-scale))`;
       }
     }
 
     updateAudio(dt);
     if (state.motionMode === 'realtime') {
-      renderWebGLFrame((ts - bootMs) * 0.001);
+      renderWebGLFrame(sceneTime);
     }
     renderOverlay(dt);
+    renderSpectrum(dt);
+
+    // A still background needs no continuous animation after the meters decay.
+    if (body.dataset.motion === 'poster' && !spectrumActive && !miniDirty &&
+        (!state.mouseParallax || Math.abs(targetMx - curMx) + Math.abs(targetMy - curMy) < 0.0001) &&
+        (!(state.audioBarEnabled || (state.audioWidgetBar && state.panelVisible)) ||
+          (!state.simAudio && !hasLiveAudio && audioEnergy < 0.008))) {
+      cancelAnimationFrame(frame);
+      frame = lastTs = nextTs = fpsAcc = fpsN = 0;
+      if (state.fpsEnabled) fpsValue.textContent = '0 FPS';
+    }
   }
 
   // ---------- Wallpaper Engine Native Listeners ----------
@@ -1316,7 +1459,7 @@
       if (props.static_preset) state.staticPreset = props.static_preset.value;
       if (props.mirror_flip) state.mirrorFlip = Boolean(props.mirror_flip.value);
       if (props.auto_flip_panel) state.autoFlipPanel = Boolean(props.auto_flip_panel.value);
-      if (props.quality_mode) { state.qualityMode = props.quality_mode.value; resizeAll(); }
+      if (props.quality_mode) state.qualityMode = props.quality_mode.value;
       if (props.fit_mode) state.fitMode = props.fit_mode.value;
       if (props.zoom_scale) state.zoomScale = Number(props.zoom_scale.value);
       if (props.veil_opacity) state.veilOpacity = Number(props.veil_opacity.value);
@@ -1354,7 +1497,7 @@
 
       if (props.audio_bar_enabled) state.audioBarEnabled = Boolean(props.audio_bar_enabled.value);
       if (props.audio_bar_style) state.audioBarStyle = props.audio_bar_style.value;
-      if (props.audio_bar_color) { state.audioBarColor = parseWeColor(props.audio_bar_color.value, state.audioBarColor); rebuildCachedGradients(); }
+      if (props.audio_bar_color) state.audioBarColor = parseWeColor(props.audio_bar_color.value, state.audioBarColor);
       if (props.audio_bar_opacity) state.audioBarOpacity = Number(props.audio_bar_opacity.value);
       if (props.audio_bar_sensitivity) state.audioBarSensitivity = Number(props.audio_bar_sensitivity.value);
       if (props.audio_widget_bar) state.audioWidgetBar = Boolean(props.audio_widget_bar.value);
@@ -1364,7 +1507,7 @@
       applyUIState();
     },
     applyGeneralProperties(props) {
-      if (props && typeof props.fps === 'number' && props.fps > 0) state.fpsLimit = props.fps;
+      setFrameRate(props && props.fps);
     },
     setPaused(isPaused) {
       state.paused = Boolean(isPaused);
@@ -1406,28 +1549,27 @@
   }
 
   // Apply URL query overrides
-  if (qs.get('motion')) {
-    const reqMotion = qs.get('motion');
-    state.motionMode = reqMotion === 'video' ? 'realtime' : reqMotion;
-  }
+  const motion = qs.get('motion');
+  if (['static', 'realtime', 'poster'].includes(motion)) state.motionMode = motion;
   if (qs.get('static')) state.staticPreset = qs.get('static');
   if (qs.get('mirror') === '1') state.mirrorFlip = true;
   if (qs.get('drawer') === '1') toggleDrawer(true);
   if (qs.get('glass')) state.glassStyle = qs.get('glass');
   if (qs.get('sim') === '1') state.simAudio = true;
   if (qs.get('intro') === '0') state.introEnabled = false;
-  if (qs.get('quality')) state.qualityMode = qs.get('quality');
+  setFrameRate(qs.get('fps'));
+  const quality = qs.get('quality');
+  if (['ultra', 'balanced', 'eco'].includes(quality)) state.qualityMode = quality;
 
   // Boot!
-  resizeAll();
   initStars();
-  renderCalendar();
 
   if (forcedIntroT !== null) {
     introActive = false;
     body.dataset.intro = forcedIntroT < INTRO_DUR - 0.1 ? 'playing' : 'done';
   } else if (state.motionMode === 'realtime' && state.introEnabled) {
     startIntro();
+    return;
   } else {
     finishIntroImmediate();
   }

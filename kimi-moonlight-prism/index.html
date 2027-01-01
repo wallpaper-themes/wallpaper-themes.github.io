@@ -17,6 +17,7 @@
         src="assets/static.jpg"
         alt="Kimi 月下钢琴曲 月与棱镜 高清静态壁纸"
         decoding="async"
+        fetchpriority="high"
       />
       <video
         id="bg-video"
@@ -391,5 +392,19 @@
     };
   </script>
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        const quality = new URLSearchParams(location.search).get('quality');
+        if (!quality || quality === 'ultra') window.KIMI_PREVIEW_API?.setDemoAudio(true);
+        window.wallpaperPropertyListener.applyUserProperties({
+            motion_mode: { value: "static" },
+            ultra_particles: { value: false },
+            ultra_parallax: { value: false }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

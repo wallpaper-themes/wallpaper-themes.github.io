@@ -16,6 +16,7 @@
         src="assets/static_gaze.webp"
         alt="伊蕾娜 魔女之旅 星环斜光紫袍落樱凝眸 预览壁纸"
         decoding="async"
+        fetchpriority="high"
       />
     </div>
 
@@ -53,7 +54,7 @@
         <span id="weather-label" class="badge-text">晴 · 落樱微光</span>
       </div>
       <div id="fps-badge" class="badge-pill hidden">
-        <span id="fps-value" class="badge-mono">60 FPS</span>
+        <span id="fps-value" class="badge-mono">— FPS</span>
       </div>
     </div>
 
@@ -182,5 +183,21 @@
   </div>
 
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            motion_mode: { value: "static" },
+            fx_fog: { value: false },
+            fx_petals: { value: false },
+            fx_birds: { value: false },
+            audio_halo_enabled: { value: false },
+            mouse_parallax: { value: false },
+            audio_bar_style: { value: "minimal_line" }
+        });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

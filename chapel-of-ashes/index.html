@@ -23,14 +23,12 @@
         id="bg-video"
         class="rig-layer bg-video"
         poster="assets/bg_chapel_poster.webp"
-        autoplay
+        data-src="assets/bg_chapel_loop.webm"
         loop
         muted
         playsinline
-        preload="auto"
-      >
-        <source src="assets/bg_chapel_loop.webm" type="video/webm" />
-      </video>
+        preload="none"
+      ></video>
       <!-- 圣光白鸽与飘羽画布（位于背景之上、频谱与文字之下） -->
       <canvas id="dove-canvas" class="rig-layer dove-layer" aria-hidden="true"></canvas>
       <!-- 柔和暗角与氛围微光（纯 CSS alpha，零全屏滤镜回读） -->
@@ -256,15 +254,30 @@
           </select>
         </div>
         <div class="pv-checks">
+          <label><input id="pv-video" type="checkbox" checked /> 播放背景视频（关闭可保留白鸽与频谱）</label>
           <label><input id="pv-feathers" type="checkbox" checked /> 圣光微尘与飘羽</label>
           <label><input id="pv-chfx" type="checkbox" checked /> 章节光影氛围</label>
           <label><input id="pv-sim-ext" type="checkbox" /> 模拟外部媒体（B站/酷狗预览）</label>
         </div>
-        <p class="pv-tip">双击打开即可实时预览；点击「隐藏按钮」后按 F5 可恢复。</p>
+        <p class="pv-tip">关闭背景视频可使用同尺寸静帧。隐藏按钮后按 F5 恢复。</p>
       </div>
     </aside>
   </main>
 
   <script src="app.js"></script>
+  <script>
+    // Apply only on explicit request. Reuse the same settings interface as Wallpaper Engine.
+    if (new URLSearchParams(location.search).get('preset') === 'light') {
+      document.addEventListener('DOMContentLoaded', () => {
+        window.wallpaperPropertyListener.applyUserProperties({
+            background_video: { value: false },
+            dove_mode: { value: "off" },
+            viz_style: { value: "vesper_minimal_dots" }
+        });
+        document.getElementById('pv-viz').value = 'vesper_minimal_dots';
+        document.getElementById('pv-dove').value = 'off';
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

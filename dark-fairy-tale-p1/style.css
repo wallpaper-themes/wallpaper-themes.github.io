@@ -106,8 +106,9 @@ a:focus-visible,
   z-index: 2;
 }
 
+/* The outgoing scene stays opaque behind the incoming fade, avoiding a dark midpoint. */
 .slide.is-leaving {
-  opacity: 0;
+  opacity: 1;
   visibility: visible;
   z-index: 1;
 }
@@ -117,7 +118,7 @@ a:focus-visible,
   height: 100%;
   object-fit: cover;
   object-position: center center;
-  transform: scale(1.02);
+  transform: none;
   transform-origin: center center;
 
   display: block;
@@ -350,6 +351,8 @@ a:focus-visible,
   transition: opacity 0.5s var(--ease-fade), transform 0.5s var(--ease-cinematic), visibility 0.5s;
 }
 
+[data-controls="hidden"] .ui-chrome:not(.caption-overlay),
+[data-controls="hidden"] .caption-overlay button,
 [data-ui="hidden"] .ui-chrome {
   opacity: 0;
   visibility: hidden;
@@ -624,7 +627,7 @@ a:focus-visible,
   color: var(--ink-secondary);
 }
 
-[data-caption="hidden"].mode-cinema[data-ui="visible"] .caption-restore {
+[data-caption="hidden"].mode-cinema[data-ui="visible"]:not([data-controls="hidden"]) .caption-restore {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -1054,4 +1057,27 @@ kbd {
   .particle-canvas {
     display: none;
   }
+}
+
+/* Keep a fixed full-resolution frame between cuts at low refresh rates. */
+.low-rate .slide.kb-run img, .fixed-camera .slide.kb-run img { animation: none; }
+.low-rate .slide { transition-duration: 0.14s; }
+
+/* Keep all seven navigation controls accessible on small screens. */
+@media (max-width: 480px) {
+  .top-bar {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: max(10px, env(safe-area-inset-top));
+    gap: 5px;
+  }
+  .top-right { gap: 5px; }
+  .back-link { padding: 0; width: 36px; justify-content: center; }
+  .back-link span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .top-right .seg-btn { padding-inline: 9px; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .top-right { gap: 3px; }
+  .top-right .seg-btn { padding-inline: 6px; }
+  .back-link, .top-right .icon-pill { width: 32px; height: 32px; }
 }
