@@ -33,7 +33,7 @@
       pixels.data.set(solids.data);
       for(let i=0;i<mask.length;i+=4){
         const x=(i/4)%W,y=Math.floor(i/4/W);
-        const toe=x>751&&y>210&&y<325;
+        const toe=x>761&&y>240&&y<325;
         pixels.data[i+3]*=toe?+near:mask[i+(near?0:1)]/255;
       }
       limb.putImageData(pixels,0,0);out.push(limb.canvas);
@@ -86,11 +86,22 @@
       return t*t*(3-2*t);
     };
     const coverage=[[0,weight(.30,.48)],[.27,weight(.31,.49)],[.49,weight(.40,.65)],
-      [.65,weight(.53,.74)],[.77,weight(.61,.79)],[.84,weight(.765,.93)],[1,weight(.765,.93)]];
+      [.65,weight(.53,.74)],[.77,weight(.61,.79)],[.84,weight(.784,.925)],[1,weight(.784,.925)]];
     blend.clearRect(0,0,W,H);
     const turn=(img,pivot,x,y)=>{
-      portrait.save();portrait.translate(pivot[0],pivot[1]);portrait.rotate(pivot[2]);
-      portrait.scale(pivot[3],1);portrait.drawImage(img,-x,900-y);portrait.restore();
+      const near=x===312;
+      const ax=near?512:482,ay=near?92:30;
+      const flex=-(near?.475:.328)*weight(.058,.778)-pivot[2];
+      portrait.save();
+      portrait.translate(pivot[0],pivot[1]);portrait.rotate(pivot[2]);
+      // The two stencil regions share one boundary in shin space, so the
+      // buckle rotates rigidly instead of stretching into the landing pose.
+      const join=(ax-72)*pivot[3];
+      portrait.save();portrait.beginPath();portrait.rect(-540,-500,540+join+.8,1170);
+      portrait.clip();portrait.scale(pivot[3],1);portrait.drawImage(img,-x,900-y);portrait.restore();
+      portrait.beginPath();portrait.rect(join-.8,-500,736,1170);portrait.clip();
+      portrait.translate(ax*pivot[3],ay);portrait.rotate(flex);
+      portrait.drawImage(img,-x-ax,900-y-ay);portrait.restore();
     };
     for(const [source,slot] of [[air,0],[rest,2]]){
       if((slot===0&&k>=.93)||(slot===2&&k<=.30))continue;
@@ -109,7 +120,7 @@
       ears(temp,slot===0?tex[0]:source.tex,source.entry.flags[0],f.ears);
       details(f,source.entry,left,top,h,temp);
       if(slot===2&&k>.65){
-        const grounded=weight(.65,.85);
+        const grounded=weight(.62,.797);
         for(let i=0;i<vertices.length;i+=6){
           const v=vertices[i+5],w=grounded*Math.max(0,Math.min(1,(v-.685)/.195));
           vertices[i]+=(vertices[i+4]*2-1-vertices[i])*w;

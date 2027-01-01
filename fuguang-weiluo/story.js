@@ -38,6 +38,15 @@
         '我试着轻轻叫了你一声。\n从最远的拱门下，走回了两个你。',
         '你若又走到这里，认准那束斜光。\n我给你留的座位，就在它旁边。'
       ]},
+    ashes:{title:'第五章　花窗的碎片',tag:'春天比钟声先回到了这里。',intro:'藤蔓沿着断柱慢慢往上爬。她捡起一块花窗的碎片，隔着那片浅蓝色，找到了很多年前坐过的石阶。',
+      lines:[
+        '屋顶不见了。\n现在，云也能进来坐一会儿了。',
+        '火停了很久，藤蔓才爬到窗边。\n今天，它又长出一片新叶。',
+        '我认得这块石头。\n以前是琴台，现在开满了小白花。',
+        '别踩那片青苔。\n有一束光，每天都在那里歇脚。',
+        '我把分针往回拨了一格。\n碎掉的花瓣，纷纷往天上落。',
+        '幸好你还记得，那扇窗的样子。\n再说一遍吧，我照着你的话把它拼好。'
+      ]},
     poem:{title:'十四行诗　浮光未落',tag:'请借我最后一行。',intro:'一张从云上寄来的薄笺。她把前十二行留给长夜，最后两行，留给了拆信的人。',
       lines:[
         '我把黄昏别在黑裙上，','沿着晚钟走过旧城墙。','一群白鸟掠低了翅膀，','把你的来信投进斜阳。','信里说北方落了初霜，','桥下的水冻住了月亮。','我解下发间细细的光，','请它去照一照你的窗。','可风绕过了千重回廊，','只捎回一缕桂花的香。','我这才听见门边的响，','是你把行囊搁在阶上。','那封回信还差最后两行，','你说，留到明天吧，夜还长。'
@@ -114,7 +123,7 @@
     document.body.classList.toggle('has-spectrum',s.spectrum);
     document.body.classList.toggle('long-story',s.lore&&['chapter','preface','custom'].includes(s.loremode));
     if(!s.lore){clearTimeout(timer);timer=deadline=remaining=0;signature='';interlude='';return;}
-    const name=s.lorechapter==='linked'?(s.environment==='palace'?'hall':scene.sky==='day'?'dawn':scene.sky):s.lorechapter;
+    const name=s.lorechapter==='linked'?(s.environment==='ruins'?'ashes':s.environment==='palace'?'hall':scene.sky==='day'?'dawn':scene.sky):s.lorechapter;
     const id=JSON.stringify([name,s.loremode,s.loretext]),until=[s.still,s.loredelay].join(',');
     if(signature!==id){
       chapter=name;page=0;interlude='';remaining=0;

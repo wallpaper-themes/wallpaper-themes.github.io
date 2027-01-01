@@ -197,7 +197,13 @@ body[data-background=dark] #calendar[data-style=requiem]{--face:#eff3ff;--alloy:
 .style-grid button[aria-pressed=true]{color:var(--on);background:var(--accent);border-color:var(--accent)}
 .style-grid button[aria-pressed=true]::before{background:currentColor;opacity:1;box-shadow:0 0 0 2px var(--accent),0 0 0 3px currentColor}
 @media(hover:hover){.style-grid button:hover{border-color:var(--accent)}}
-#motion-settings .slider{margin-top:12px}
+#motion-settings .slider,#room-motion .slider{margin-top:12px}
+#room-motion .toggle{padding-block:6px}
+#room-motion p{margin:6px 0 0}
+#room-motion small{display:block;line-height:1.6}
+@media(max-width:400px){
+  #pane-1 [aria-label="场景"] button{font-size:12px;letter-spacing:0;padding-inline:1px}
+}
 #motion-settings #row-posecycle{margin-top:6px}
 #motion-settings #row-posehold{margin-top:2px}
 #motion-static{padding-bottom:14px}

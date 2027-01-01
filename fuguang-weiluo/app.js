@@ -23,7 +23,8 @@
   if(['white','black','auto'].includes(query.get('theme')))prefs.theme=query.get('theme');
   if(['float','kneel'].includes(query.get('pose')))prefs.pose=query.get('pose');
   // Share a particular look without changing saved browser preferences on load.
-  const showcase=query.get('showcase')==='hall';
+  const tour=query.get('showcase')==='journey';
+  const showcase=tour||query.get('showcase')==='hall';
   const requested=showcase?{
     theme:'white',background:'linked',mode:'linked',pose:'float',shoes:'heel',haircut:'braids',
     environment:'palace',shadow:'glass',posemode:'arc',posecycle:true,posehold:8,poseseconds:3,
@@ -32,9 +33,13 @@
     spectrum:true,spectrumstyle:'organ',spectrumgain:100,lore:true,loremode:'verse',
     lorechapter:'linked',lorebox:'vellum',lorepos:'auto',loreopacity:92,loredelay:12
   }:{};
+  if(tour)Object.assign(requested,{theme:'black',environment:'clouds',haircut:'loose',posecycle:false,
+    scenecycle:true,scenepose:true,scenehold:6,sceneseconds:5,shadow:'natural',spectrumstyle:'orbit',
+    pose:'float',poseseconds:4,clockstyle:'legend',loredelay:9});
+  else if(showcase)requested.scenecycle=false;
   if(showcase&&['white','black','auto'].includes(query.get('theme')))requested.theme=query.get('theme');
   if(showcase&&['float','kneel'].includes(query.get('pose')))requested.pose=query.get('pose');
-  for(const key of ['haircut','shoes','environment','shadow','loremode','lorechapter','posemode','clockside'])
+  for(const key of ['haircut','shoes','environment','shadow','loremode','lorechapter','posemode','clockside','background','mode'])
     if(query.has(key))requested[key]=query.get(key);
   for(const key of ['clock','spectrum']){
     if(!query.has(key))continue;
@@ -42,7 +47,8 @@
     if(Object.prototype.hasOwnProperty.call(labels[style],value)){requested[key]=true;requested[style]=value;}
     else if(value==='off'||value==='on')requested[key]=value==='on';
   }
-  for(const key of ['lore','posecycle','eastern'])if(query.has(key))requested[key]=query.get(key)==='on';
+  for(const key of ['lore','posecycle','eastern','scenecycle','scenepose'])if(query.has(key))requested[key]=query.get(key)==='on';
+  if(query.has('environment')&&!query.has('scenecycle'))requested.scenecycle=false;
   prefs=validate(requested,prefs).state;
   let lightPreview=query.get('preset')==='light';
   const rate=Number(query.get('fps'));
@@ -74,6 +80,33 @@
       if(!host)sync();update();
     },duration);
   }
+  // The timer starts after the last frame of the transition, including a
+  // cold asset load. Temporary destinations never overwrite the saved start.
+  const rooms={clouds:'palace',palace:'ruins',ruins:'clouds'};
+  let visibleRoom=prefs.environment,roomKey='',roomTimer=0,roomLeft=0,roomEnd=0;
+  function stopRoom(keep=false){
+    if(keep&&roomEnd)roomLeft=Math.max(1,roomEnd-performance.now());
+    else if(!keep)roomLeft=0;
+    clearTimeout(roomTimer);roomTimer=roomEnd=0;
+  }
+  function syncRoom(reset=false){
+    const id=[prefs.environment,prefs.scenecycle,prefs.still].join('/');
+    if(reset||id!==roomKey){
+      stopRoom();roomKey=id;visibleRoom=prefs.environment;
+    }
+    if(!ready||!prefs.scenecycle||prefs.still)return;
+    if(sleeping()){stopRoom(true);return}
+    if(roomTimer||engine.state.arrived!==visibleRoom)return;
+    const wait=roomLeft||prefs.scenehold*1000;
+    roomLeft=0;roomEnd=performance.now()+wait;
+    roomTimer=setTimeout(()=>{
+      roomTimer=roomEnd=0;visibleRoom=rooms[visibleRoom];
+      update();if(!host)sync();
+    },wait);
+  }
+  window.addEventListener('mist-arrived',()=>syncRoom());
+  const linkedPose=()=>prefs.scenecycle&&prefs.scenepose&&!prefs.posecycle&&!prefs.still;
+  const activePose=()=>linkedPose()?(visibleRoom==='clouds'?'float':'kneel'):visiblePose;
   function notice(message,duration=2600){
     clearTimeout(noticeTimer);
     $('notice').hidden=!message;
@@ -110,26 +143,27 @@
   function update(){
     clearTimeout(clockTimer);
     const now=new Date(), active=at(prefs,now);
-    syncPose();
+    syncPose();syncRoom();
     document.body.dataset.background=active.background;
     document.body.dataset.sky=active.sky;
     window.MistClock.update(prefs,now);
-    window.MistStory.update(prefs,active,sleeping());
+    window.MistStory.update({...prefs,environment:visibleRoom},active,sleeping());
     window.MistMedia.sync(prefs,host,sleeping());
     const {theme,background,sky,next}=active;
-    const frame=renderState({...prefs,pose:visiblePose},active);
+    const frame=renderState({...prefs,pose:activePose(),environment:visibleRoom},active);
     if(lightPreview&&!host)frame.quality=2;
+    frame.syncFlight=linkedPose();
     const key=JSON.stringify(frame);
     if(key!==prevFrame && engine){
       engine.update(frame);
       prevFrame=key;
     }
-    document.body.dataset.environment=prefs.environment;
+    document.body.dataset.environment=visibleRoom;
     document.body.style.setProperty('--fade',prefs.transition+'s');
     const summary=[labels.theme[theme],labels.background[background],labels.mode[sky]].join(' · ');
     $('summary').textContent=summary;
-    $('current').textContent=summary+' · '+labels.pose[visiblePose];
-    $('scene').setAttribute('aria-label',summary+' · '+labels.pose[visiblePose]+' · '+labels.shoes[prefs.shoes]+' · '+labels.haircut[prefs.haircut]+' · '+labels.environment[prefs.environment]);
+    $('current').textContent=summary+' · '+labels.pose[activePose()];
+    $('scene').setAttribute('aria-label',summary+' · '+labels.pose[activePose()]+' · '+labels.shoes[prefs.shoes]+' · '+labels.haircut[prefs.haircut]+' · '+labels.environment[visibleRoom]);
     for(const g of Object.keys(groups)){
       const when=next[g], current=labels[g][active[keyFor(g)]];
       $('hint-'+g).textContent=when?prefs[when+'time']+' 切至'+labels[g][when]:
@@ -147,12 +181,12 @@
     }
   }
   function sync(syncTimes=false){
-    for(const b of choices)b.setAttribute('aria-pressed',String((lightPreview&&!host&&b.dataset.key==='quality'?'2':b.dataset.key==='pose'?visiblePose:prefs[b.dataset.key])===b.dataset.value));
+    for(const b of choices)b.setAttribute('aria-pressed',String((lightPreview&&!host&&b.dataset.key==='quality'?'2':b.dataset.key==='pose'?activePose():b.dataset.key==='environment'?visibleRoom:prefs[b.dataset.key])===b.dataset.value));
     for(const key of toggles)$(key).checked=prefs[key];
     for(const key of Object.keys(limits)){
       $(key).value=prefs[key];
       $('show-'+key).textContent=key==='loredelay'&&prefs[key]===0?'手动':
-        prefs[key]+(['transition','poseseconds','posehold','loredelay'].includes(key)?' 秒':'%');
+        prefs[key]+(['transition','poseseconds','posehold','loredelay','sceneseconds','scenehold'].includes(key)?' 秒':'%');
     }
     if(syncTimes)for(const group of Object.keys(groups))syncSchedule(group);
     $('explain-background').textContent={
@@ -160,8 +194,12 @@
       auto:'只按这组时间切换背景，不受人物配色影响。',
       bright:'人物换色时仍保留亮雾。',dark:'人物换色时仍保留暗雾。'
     }[prefs.background];
-    $('poseLabel').textContent=visiblePose==='float'?'跪坐':'悬空';
-    $('placeLabel').textContent=prefs.environment==='palace'?'云海':'圣堂';
+    $('poseLabel').textContent=activePose()==='float'?'跪坐':'悬空';
+    $('placeLabel').textContent={palace:'圣堂',ruins:'废墟',clouds:'云海'}[rooms[visibleRoom]];
+    $('room-motion').hidden=prefs.still;
+    $('row-scenehold').hidden=!prefs.scenecycle;
+    $('row-scenepose').hidden=!prefs.scenecycle;
+    $('scenepose').disabled=prefs.posecycle;
     $('motion-settings').hidden=prefs.still;
     $('motion-static').hidden=!prefs.still;
     $('row-poseseconds').hidden=prefs.posemode==='cut';
@@ -186,10 +224,13 @@
   function apply(changes){
     if(host)return;
     if(changes.quality!==undefined)lightPreview=false;
+    if(changes.pose!==undefined&&linkedPose()&&changes.scenepose===undefined)changes.scenepose=false;
+    if(changes.scenecycle===false&&!changes.environment)changes.environment=visibleRoom;
+    if(changes.scenehold!=null)stopRoom();
     const old=prefs;
     prefs=validate(changes,prefs).state;
     for(const group of Object.keys(groups))if(old[group]!==prefs[group]||(group==='mode'&&old.theme!==prefs.theme))syncSchedule(group);
-    syncPose(changes.pose!==undefined);save('browser');sync();update();wake();
+    syncPose(changes.pose!==undefined);syncRoom(changes.environment!==undefined);save('browser');sync();update();wake();
   }
   function timeEdit(group){
     if(host)return;
@@ -251,14 +292,15 @@
     display(false,true);
   };
   $('reset').onclick=()=>{apply(browserDefaults);sync(true);notice('已恢复默认设置')};
-  $('poseQuick').onclick=()=>apply({pose:visiblePose==='float'?'kneel':'float'});
+  $('poseQuick').onclick=()=>apply({pose:activePose()==='float'?'kneel':'float'});
   $('shoeQuick').onclick=()=>apply({shoes:{on:'heel',heel:'off',off:'on'}[prefs.shoes]});
-  $('placeQuick').onclick=()=>apply({environment:prefs.environment==='palace'?'clouds':'palace'});
+  $('placeQuick').onclick=()=>apply({environment:rooms[visibleRoom]});
   $('loretext').oninput=()=>apply({loretext:$('loretext').value});
   $('loretext').onblur=()=>{$('loretext').value=prefs.loretext};
   $('match').onclick=()=>{
-    const idx=Object.keys(labels.clockstyle).indexOf(prefs.clockstyle);
-    apply({spectrumstyle:Object.keys(labels.spectrumstyle)[idx]||'dust'});
+    const match={legend:'organ',magic:'orbit',classic:'organ',arabian:'orbit',
+      sonnet:'ripple',epic:'organ',requiem:'ripple',plain:'dust'};
+    apply({spectrumstyle:match[prefs.clockstyle]||'dust'});
   };
   $('demo').onclick=()=>window.MistMedia.preview();
   $('playMusic').onclick=()=>$('listen').click();
@@ -304,7 +346,7 @@
   function visibility(){
     engine?.pause(sleeping());
     if(sleeping()){
-      clearTimeout(clockTimer);stopLoop(true);window.MistStory.pause(true);
+      clearTimeout(clockTimer);stopLoop(true);stopRoom(true);window.MistStory.pause(true);
       window.MistMedia.sync(prefs,host,true);
     }
     else update();
@@ -312,14 +354,14 @@
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pageshow',visibility);
   window.addEventListener('focus',visibility);
-  window.addEventListener('pagehide',()=>{engine?.pause(true);clearTimeout(clockTimer);stopLoop(true);window.MistStory.pause(true);window.MistMedia.sync(prefs,host,true);});
+  window.addEventListener('pagehide',()=>{engine?.pause(true);clearTimeout(clockTimer);stopLoop(true);stopRoom(true);window.MistStory.pause(true);window.MistMedia.sync(prefs,host,true);});
   // The desktop host sends property deltas. Keep the last valid copy of each clock.
   function attachHost(){
     if(host)return;
     host=true;
     clearTimeout(wakeTimer);
     controls.hidden=true;
-    prefs=load('native');rawHost={...prefs};loopKey='';
+    prefs=load('native');rawHost={...prefs};loopKey=roomKey='';stopRoom();
   }
   window.wallpaperPropertyListener={
     applyUserProperties(properties){
@@ -327,6 +369,7 @@
       for(const key of Object.keys(defaults))if(properties?.[key]?.value!==undefined)
         rawHost[key]=toggles.includes(key)?[true,1,'1','true'].includes(properties[key].value):properties[key].value;
       const result=validate(rawHost,prefs);
+      if(prefs.scenehold!==result.state.scenehold)stopRoom();
       prefs=result.state;
       save('native');
       const msg=Object.keys(groups).filter(g=>scheduled(g)&&result.errors[g]).map(g=>result.errors[g]).join(' ');
@@ -346,7 +389,7 @@
   sync(true);update();
   if(document.hidden)visibility();
   window.addEventListener('mist-ready',()=>{
-    ready=true;syncPose();
+    ready=true;syncPose();syncRoom();
     if(!host&&!prefs.music&&requested.spectrum&&(query.get('demo')==='1'||showcase))window.MistMedia.preview();
   },{once:true});
   // A real host owns the properties and must never show the browser controls.

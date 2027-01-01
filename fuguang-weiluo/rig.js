@@ -9,29 +9,33 @@
   const ramp=(a,b,x)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
   const smooth=(a,b,x)=>{const u=ramp(a,b,x);return u*u*(3-2*u);};
   const mix=(a,b,t)=>a+(b-a)*t;
-  // A two-link leg. The knee leads, the ankle follows a circular arc and the
-  // pointed toe folds back. At contact the sole cannot drop through the floor.
+  // The near knee leads the fold. The ankles describe separate arcs, and reach
+  // the exact planted coordinates before the weight of the skirt settles.
   function leg(k,near,lift){
-    const q=smooth(near?.035:.139,near?.86:.982,k);
-    const amount=smooth(0,.94,k);
-    const x=mix(near?312:175,near?284:162,q)-Math.sin(Math.PI*q)*(near?8:13);
-    const y=mix(near?1205:1104,near?1275:1262,q)+lift*(1-q);
-    const length=(near?515:484)*(1+(near?.157:.139)*amount);
-    const angle=near?.179:.063;
-    const settle=mix(angle,near?-.012:-.016,smooth(0,.89,k))-(near?.067:.058)*Math.sin(Math.PI*q);
-    const max=(near?1344:1328)-y-mix(99,50,amount);
-    // The initial pose is freely suspended, so the constraint engages gradually.
-    const contact=mix(settle,Math.min(settle,Math.asin(Math.max(-1,Math.min(1,max/length)))),smooth(.2,.8,k));
-    return [x,y,contact-angle,length/(near?515:484)];
+    const knee=smooth(near?.055:.138,near?.801:.930,k);
+    const ankle=smooth(near?.106:.151,near?.782:.861,k);
+    const x=mix(near?312:175,near?281:160,knee)-(near?11:13)*Math.sin(Math.PI*knee);
+    const y=mix(near?1205:1104,near?1276:1262,knee)+lift*(1-knee);
+    const origin=near?[824,1297]:[657,1134],goal=near?[868,1276]:[696,1243];
+    const ax=mix(origin[0],goal[0],ankle)+(near?10:5)*Math.sin(Math.PI*ankle);
+    const ay=mix(origin[1],goal[1],ankle)+lift*(1-ankle)-(near?28:33)*Math.sin(Math.PI*ankle);
+    const dx=ax-x,dy=ay-y;
+    const across=near?92:30;
+    // Solve the projected shin at this ankle without scaling the shoe.
+    const along=Math.sqrt(Math.max(1,dx*dx+dy*dy-across*across));
+    const turn=Math.atan2(dy,dx)-Math.atan2(across,along);
+    return [x,y,turn,along/(near?512:482)];
   }
-  function frame(k,center=.5,height=1,aspect=.75){
-    const swing=4*k*(1-k),anticipation=Math.sin(Math.PI*smooth(0,.33,k));
-    const lift=-27*anticipation;
-    const land=Math.sin(Math.PI*smooth(.56,.97,k));
-    const nod=(.047*land-.024*anticipation+.018*swing);
-    const roll=-.019*swing+.012*land;
-    const arc=-19*swing+6*land;
-    const settle=lift+13*land-3.4*Math.sin(Math.PI*smooth(.91,1,k));
+  function frame(k,center=.5,height=1,aspect=.75,wind=0){
+    const swing=Math.sin(Math.PI*k);
+    const anticipation=Math.sin(Math.PI*smooth(0,.312,k));
+    const lift=-17*anticipation;
+    const land=Math.sin(Math.PI*smooth(.567,.981,k));
+    const recovery=Math.sin(Math.PI*smooth(.821,1,k));
+    const nod=.038*land-.019*anticipation+.013*swing-.006*recovery;
+    const roll=-.022*swing+.012*land;
+    const arc=-16*swing+5*land;
+    const settle=lift+11*land-3.3*recovery;
     const far=leg(k,false,lift),near=leg(k,true,lift);
     const px=mix(561,579,k),py=mix(425,458,k);
     const cs=Math.cos(nod),sn=Math.sin(nod);
@@ -48,10 +52,11 @@
         const dx=x-px,dy=y-py;
         let ox=(dx*(cs-1)-dy*sn)*skull + arc*root - roll*(ay-676)*root;
         let oy=(dx*sn+dy*(cs-1))*skull + settle*root;
-        ox+=hair*(13*swing+8*land)+fabric*12*swing*(ax-515)/510;
-        oy+=hair*(9*anticipation-20*swing+6*land);
+        const spread=(ax-515)/510;
+        ox+=hair*(15*swing+6*land+spread*9*swing)+fabric*14*swing*spread;
+        oy+=hair*(7*anticipation-21*swing+11*land-5*recovery);
         ox+=reach*5*swing;
-        oy+=reach*(6*swing+5*land)+fabric*(.58*lift-13*swing+6*land);
+        oy+=reach*(7*swing+3*land)+fabric*(.53*lift-16*swing+8*land-2*recovery);
         if(group==='floor'){
           ox=0;oy=.24*lift;
         }
@@ -59,7 +64,7 @@
       }
       const j=6*i;
       vertices[j]=2*(center+(x-543)*height/(1448*aspect))-1;
-      vertices[j+1]=1-2*(.501+(y-724)*height/1448);
+      vertices[j+1]=1-2*(.501-.029*wind+(y-724)*height/1448);
       vertices[j+2]=ax/1086;vertices[j+3]=ay/1448;
       vertices[j+4]=bx/1086;vertices[j+5]=by/1448;
     }

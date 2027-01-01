@@ -5,7 +5,8 @@
   'use strict';
   const R=window.PrismResources;
   let canvas=document.getElementById('scene');
-  const prefs={environment:'clouds',haircut:'loose',shadow:'natural',shadowstrength:100,earclick:true,posecycle:false,posemode:'arc',poseseconds:3,pose:'float',theme:'black',shoes:'on',sky:'day',background:'bright',gaze:false,
+  const journey=window.MistJourney.journey();
+  const prefs={environment:'clouds',sceneseconds:5,syncFlight:false,haircut:'loose',shadow:'natural',shadowstrength:100,earclick:true,posecycle:false,posemode:'arc',poseseconds:3,pose:'float',theme:'black',shoes:'on',sky:'day',background:'bright',gaze:false,
     glasses:false,dust:true,still:false,quality:3,transition:4,speed:1,hair:1,fog:1,skirt:.7,ears:true,front:true,cloud:1,light:100,warmth:0,pos:62,zoom:96};
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(x,h));
   const ease=x=>x*x*(3-2*x);
@@ -27,7 +28,7 @@
     const height=Math.min(.958*prefs.zoom/96,aspect/.795);
     const fit=.38*height/aspect;
     const center=.5+(prefs.pos/100-.5)*(.119/.12)*ease(clamp((aspect-.788)/.797));
-    return [clamp(center,fit,1-fit),height];
+    return [clamp(center,fit,1-fit),height*(1-.11*journey.view.wind)];
   }
   // The slow, full-resolution cloud field runs on its own clock. Portrait,
   // reflection, eyes, foreground wisps and point lights use the display clock.
@@ -38,12 +39,12 @@
       gl.shaderSource(shader,source);gl.compileShader(shader);
       return shader;
     }
-    async function program(source){
+    async function program(source,vertex=R.vertex){
       const handle=gl.createProgram(), u={handle};
-      for(const [type,code] of [[gl.VERTEX_SHADER,R.vertex],[gl.FRAGMENT_SHADER,source]]){
+      for(const [type,code] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,source]]){
         const s=compile(type,code);gl.attachShader(handle,s);gl.deleteShader(s);
       }
-      gl.bindAttribLocation(handle,0,'aPosition');gl.bindAttribLocation(handle,1,'aPose');gl.linkProgram(handle);
+      gl.bindAttribLocation(handle,0,'aPosition');gl.bindAttribLocation(handle,1,'aPose');gl.bindAttribLocation(handle,2,'aType');gl.linkProgram(handle);
       if(asyncLink){
         while(!gl.getProgramParameter(handle,asyncLink.COMPLETION_STATUS_KHR)){
           if(gl.isContextLost())throw Error('Lost WebGL while linking');
@@ -52,7 +53,7 @@
       }
       if(!gl.getProgramParameter(handle,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(handle));
       gl.useProgram(handle);
-      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase Rig NearLeg FarLeg Palace Shadow Ears'.split(' '))
+      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase Rig NearLeg FarLeg Pass Shadow Ears'.split(' '))
         u[name]=gl.getUniformLocation(handle,'u'+name);
       ['Image0','Mask0','Image1','Mask1','Noise','Back0','Back1','Pieces'].forEach((name,i)=>{
         const loc=gl.getUniformLocation(handle,'u'+name);
@@ -60,7 +61,7 @@
       });
       return u;
     }
-    const [cloud,scene]=await Promise.all([program(R.cloud),program(R.fragment)]);
+    const [cloud,scene,glass]=await Promise.all([program(R.cloud),program(R.fragment),program(R.glassFragment,R.glassVertex)]);
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
     const screen=gl.createBuffer(), mesh=gl.createBuffer(), cells=gl.createBuffer();
@@ -83,9 +84,32 @@
     // Prepare the occlusion map alongside the existing noise texture. A first
     // click should not have to create a Canvas or read its pixels synchronously.
     tex(7,rig.joints());
-    let warmed=false;
+    let warmed=false,glassBuffer=null,pointCount=0;
+    function drawDebris(f,w,h){
+      const {ash,depth}=f.room;
+      if(ash<=0||ash>=1||depth<.45)return;
+      gl.useProgram(glass.handle);
+      if(!glassBuffer){
+        const chips=window.MistJourney.chips();
+        pointCount=chips.length/8;
+        glassBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,glassBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER,chips,gl.STATIC_DRAW);
+      }else gl.bindBuffer(gl.ARRAY_BUFFER,glassBuffer);
+      gl.uniform2f(glass.Resolution,w,h);
+      gl.uniform1f(glass.Dark,f.sky[3]);
+      gl.uniform4fv(glass.Pass,f.room.values);
+      gl.vertexAttribPointer(0,2,gl.FLOAT,false,32,0);
+      gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,8);
+      gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
+      gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+      gl.drawArrays(gl.TRIANGLES,0,pointCount);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(1);
+      gl.bindBuffer(gl.ARRAY_BUFFER,screen);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+      gl.useProgram(cloud.handle);
+    }
     function drawRig(k,u,center,height,aspect){
-      const frame=rig.frame(k,center,height,aspect);
+      const frame=rig.frame(k,center,height,aspect,journey.view.wind);
       gl.uniform4fv(u.FarLeg,frame.far);gl.uniform4fv(u.NearLeg,frame.near);
       gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
       gl.bufferData(gl.ARRAY_BUFFER,frame.vertices,gl.DYNAMIC_DRAW);
@@ -109,45 +133,51 @@
       });
       slots[slot]=entry.key;
     }
-    let architecture=null;
-    function useHall(){
-      if(!architecture){
-        architecture=[tex(0,hall[0]),tex(2,hall[1])];
-        if(gl.getError()!==gl.NO_ERROR)throw Error('Palace upload failed');
-      }else{
-        architecture.forEach((image,i)=>{
-          gl.activeTexture(gl.TEXTURE0+i*2);gl.bindTexture(gl.TEXTURE_2D,image);
-        });
-      }
+    const building=[];
+    // Reuse the four colour/mask units in the sky pass: this also works on
+    // WebGL 1 devices with exactly eight fragment texture units.
+    function useHall(ash){
+      const data=ash>0?[hall[0],ruins[0],hall[1],ruins[1]]:[hall[0],null,hall[1]];
+      data.forEach((image,i)=>{
+        if(!image)return;
+        if(!building[i]){
+          building[i]=tex(i,image);
+          if(gl.getError()!==gl.NO_ERROR)throw Error('Architecture upload failed');
+        }else{
+          gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,building[i]);
+        }
+      });
     }
     function restoreActors(){
-      for(let i=0;i<2;i++){
-        gl.activeTexture(gl.TEXTURE0+i*2);
-        gl.bindTexture(gl.TEXTURE_2D,active.get(slots[i])[0]);
+      for(let i=0;i<4;i++){
+        gl.activeTexture(gl.TEXTURE0+i);
+        gl.bindTexture(gl.TEXTURE_2D,active.get(slots[i>>1])[i%2]);
       }
     }
     let layers=[],W=0,H=0,previousKey='',at=-Infinity,step=0,skyDraws=0;
     function atmosphere(f,center,height){
-      const {a,b,sky,progress,flow,palace}=f;
+      const {a,b,sky,progress,flow,room}=f;
+      const palace=room.depth;
       const sw=canvas.width,sh=canvas.height;
       const native=prefs.quality>=3;
       const scale=native?1:Math.min(1,Math.sqrt((prefs.quality===1?720000:1920000)/(sw*sh)));
       const w=Math.round(sw*scale)||1,h=Math.round(sh*scale)||1;
       // No buffer pair when the scene is stationary or each sample is shown once.
-      const paired=!(roomTime<1)&&!prefs.still&&prefs.quality!==4&&prefs.cloud>0&&limit>24;
-      const size=paired?2:1;
+      const buffered=!prefs.still&&prefs.quality!==4&&prefs.cloud>0&&limit>24;
+      const paired=buffered&&!room.active;
+      const size=buffered?2:1;
       if(w!==W||h!==H||layers.length!==size){
         W=w;H=h;layers.forEach(t=>gl.deleteTexture(t));
         layers=Array.from({length:size},(_,i)=>tex(5+i,null,w,h));
         previousKey='';at=-Infinity;
       }
-      const key=paired?[revision,center,sw/sh,a.key,b.key].join('/'):
-        [center,sw/sh,palace,sky[0],sky[1],sky[2],sky[3],lerp(a.flags[0],b.flags[0],progress),lerp(a.flags[1],b.flags[1],progress)].join('/');
+      const key=paired?[revision,center,sw/sh,a.key,b.key,palace,room.ash].join('/'):
+        [revision,center,sw/sh,palace,room.ash,room.backwards,sky[0],sky[1],sky[2],sky[3],lerp(a.flags[0],b.flags[0],progress),lerp(a.flags[1],b.flags[1],progress)].join('/');
       const speed=prefs.speed*prefs.cloud;
       let changed=false;
       function write(texture,t){
         if(!changed){
-          if(palace>0)useHall();
+          if(palace>0)useHall(room.ash);
           gl.useProgram(cloud.handle);
           gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
           gl.viewport(0,0,w,h);
@@ -163,8 +193,10 @@
         gl.uniform3f(cloud.Sky,light[0],light[1],light[2]);gl.uniform1f(cloud.Dark,light[3]);
         gl.uniform1f(cloud.Mix,inbound&&ahead?ease(clamp(blend+advance()*ahead)):progress);
         gl.uniform1f(cloud.CloudTime,t);
-        gl.uniform1f(cloud.Palace,palace);
+        gl.uniform4fv(cloud.Pass,room.values);
+        gl.uniform1f(cloud.Dust,+prefs.dust);
         gl.drawArrays(gl.TRIANGLES,0,3);skyDraws++;
+        if(palace>0)drawDebris(f,sw,sh);
       }
       // Integrate the light schedule to the next sample. Reversals and
       // changes of target invalidate the prediction before the next draw.
@@ -228,7 +260,7 @@
         gl.uniform3fv(u.A,source.flags);gl.uniform3fv(u.B,target.flags);
         gl.uniform2f(u.Placement,center,height);
         gl.uniform1f(u.CloudTime,f.flow);gl.uniform1f(u.Phase,phase);
-        gl.uniform2fv(u.Ears,f.ears);
+        gl.uniform2fv(u.Ears,f.ears);gl.uniform4fv(u.Pass,f.room.values);
         gl.uniform2f(u.Shadow,shadowIndex(),prefs.shadowstrength*.01);
         gl.uniform1f(u.Skirt,prefs.skirt);gl.uniform1f(u.Front,+prefs.front);
         const L=prefs.light*.01,K=prefs.warmth*.002;
@@ -355,7 +387,7 @@
       if(opacity<=0)return;
       const tex=combined||cutout(entry),[knee]=entry.flags,t=f.t;
       const x=c-H*.375+(1-knee)*.0015*Math.sin(.449*t-.8)*H;
-      const y=canvas.height*.501-H*.5+(1-knee)*(.00593*Math.sin(.712*t+.9)+.00128*Math.sin(.343*t-.28))*H;
+      const y=canvas.height*(.501-.029*f.room.wind)-H*.5+(1-knee)*(.00593*Math.sin(.712*t+.9)+.00128*Math.sin(.343*t-.28))*H;
       ctx.save();ctx.globalAlpha=opacity;
       ctx.translate(x,y);ctx.scale(H/1448,H/1448);
       if(knee&&prefs.shadow==='natural'){
@@ -384,13 +416,7 @@
         ctx.restore();
       }
       patch(c,.471*h,.491*h,.658*h,palette(center,f.sky),.73);
-      if(f.palace>0&&hall){
-        const scale=Math.max(w/hall[0].width,h/hall[0].height);
-        const W=hall[0].width*scale,H=hall[0].height*scale;
-        ctx.save();ctx.globalAlpha=f.palace;
-        ctx.drawImage(hall[0],(w-W)/2,(h-H)/2,W,H);
-        ctx.globalAlpha=f.palace*f.sky[3];ctx.drawImage(hall[1],(w-W)/2,(h-H)/2,W,H);ctx.restore();
-      }
+      window.MistJourney.drawRoom(ctx,hall,ruins,f.room,f.sky[3],w,h);
       if(['pool','glass','cast','echo'].includes(prefs.shadow)){
         const strength=prefs.shadowstrength*.01;
         patch(c,.5*h+.45*H,.4*H,.031*H,'#211b41',.38*strength);
@@ -414,7 +440,7 @@
         const air=f.a.flags[0]?f.b:f.a,rest=f.a.flags[0]?f.a:f.b;
         const k=f.a.flags[0]?1-f.progress:f.progress;
         if(prefs.shadow==='natural')patch(c,.5*h+.43*H,.39*H,.036*H,'#1e182c',.42*k);
-        window.MistCompat.animate(ctx,f,{entry:air,tex:cutout(air)},{entry:rest,tex:cutout(rest)},k,details,c-.375*H,.501*h-.5*H,H);
+        window.MistCompat.animate(ctx,f,{entry:air,tex:cutout(air)},{entry:rest,tex:cutout(rest)},k,details,c-.375*H,(.501-.029*f.room.wind)*h-.5*H,H);
       }else if(f.progress>0 && f.a.flags[0]!==f.b.flags[0]){
         const visible=ease(Math.abs(f.progress-.5)*2);
         patch(c,.51*h,.49*H,.65*H,tint,(1-visible)*.33*Math.min(1,prefs.fog));
@@ -459,7 +485,7 @@
   // Automatic cycling keeps a matching pair warm and releases it on disable.
   let prepare=0;
   function otherPose(){
-    return prefs.posecycle&&!prefs.still?keyOf({...prefs,pose:prefs.pose==='float'?'kneel':'float'}):'';
+    return (prefs.posecycle||prefs.syncFlight)&&!prefs.still?keyOf({...prefs,pose:prefs.pose==='float'?'kneel':'float'}):'';
   }
   function retain(){
     const next=otherPose();
@@ -513,24 +539,37 @@
     return {key,rgb,mask,flags};
   }
   const shadowIndex=()=>['natural','pool','cast','echo','glass','off'].indexOf(prefs.shadow);
-  let hall=null,loadingHall=false,roomValue=0,roomFrom=0,roomTo=0,roomTime=1,roomSpan=3;
-  function chooseRoom(){
-    if(prefs.environment==='palace'&&!hall){
-      if(!loadingHall){
-        loadingHall=true;
-        assets('extra/palace').then(urls=>window.MistWardrobe.prepare(urls,null,decode)).then(frames=>{
-          hall=frames;chooseRoom();dirty=true;wake();
-        }).catch(e=>{console.warn(e);report('error','圣堂图稿载入失败，继续显示云雾。');})
-          .finally(()=>{loadingHall=false});
-      }
-      return;
+  let hall=null,ruins=null,roomRequest=0,bootRoom=null;
+  const decoding=new Map();
+  function loadRoom(key){
+    if(!decoding.has(key)){
+      const p=assets('extra/'+key).then(urls=>window.MistWardrobe.prepare(urls,null,decode)).then(frames=>{
+        if(key==='palace')hall=frames;
+        else ruins=frames;
+      }).finally(()=>decoding.delete(key));
+      decoding.set(key,p);
     }
-    const target=+(prefs.environment==='palace');
-    if(target===roomTo)return;
-    roomFrom=roomValue;roomTo=target;roomTime=0;
-    roomSpan=Math.max(.5,Math.min(6,prefs.transition)*Math.abs(roomTo-roomFrom));
-    if(!current||prefs.still){roomTime=1;roomValue=target;}
-    revision++;
+    return decoding.get(key);
+  }
+  function chooseRoom(){
+    const target=prefs.environment;
+    const id=++roomRequest;
+    if(!configured)bootRoom=target;
+    else if(bootRoom!==target)bootRoom=null;
+    const jobs=[];
+    if(target!=='clouds'&&!hall)jobs.push(loadRoom('palace'));
+    if(target==='ruins'&&!ruins)jobs.push(loadRoom('ruins'));
+    const apply=()=>{
+      if(id!==roomRequest)return;
+      journey.set(target,prefs.sceneseconds,true,prefs.still||bootRoom===target);
+      bootRoom=null;dirty=true;wake();
+    };
+    if(!jobs.length){apply();return}
+    journey.set(target,prefs.sceneseconds,false);
+    Promise.all(jobs).then(apply).catch(error=>{
+      if(id!==roomRequest)return;
+      console.warn(error);report('error','场景载入失败，已保留当前画面。请重新选择场景。');
+    });
   }
   async function select(){
     const id=++serial, key=keyOf(prefs);
@@ -566,8 +605,18 @@
     if(inbound){
       // A direct reversal retraces the exact same path. For a third choice,
       // finish the shorter side first, then attach only the latest portrait.
-      blend=clamp(blend+dt*advance());
-      if(blend>=1||blend<=0){
+      const flight=journey.view;
+      const follow=prefs.syncFlight&&flight.active&&poseMode==='arc'&&
+        current.flags[0]!==inbound.flags[0]&&(key===inbound.key||key===current.key);
+      if(follow){
+        // Hold the knees above the near cloud bank until the floor is in
+        // sight. A cold load or a mid-flight change catches up at finite speed.
+        const landing=clamp((flight.fall-.19)/.81);
+        const linked=current.flags[0]?1-landing:landing;
+        const step=dt*Math.max(2.82/prefs.sceneseconds,1/span);
+        if(flight.loaded)blend=clamp(blend+clamp(linked-blend,-step,step));
+      }else blend=clamp(blend+dt*advance());
+      if((blend>=1&&(!follow||key===inbound.key))||(blend<=0&&(!follow||key===current.key))){
         if(blend>=1)current=inbound;
         inbound=null;blend=0;retain();
       }
@@ -584,10 +633,7 @@
       }
       pending=null;retain();
     }
-    if(roomTime<1){
-      roomTime=prefs.still?1:clamp(roomTime+dt/roomSpan);
-      roomValue=lerp(roomFrom,roomTo,ease(roomTime));
-    }
+    journey.advance(dt);
     if(colorTime<1){
       colorTime=clamp(colorTime+dt/colorSpan);
       color=from.map((v,i)=>lerp(v,to[i],ease(colorTime)));
@@ -629,8 +675,9 @@
     const sky=ctx.createRadialGradient(w*center,h*.5,0,w*center,h*.5,h*.91);
     sky.addColorStop(0,dark?'#47598c':'#fffaff');sky.addColorStop(1,dark?'#101832':'#c0c0d2');
     ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-    if(prefs.environment==='palace'&&hall){
-      const image=hall[+dark],ratio=Math.max(w/image.width,h/image.height);
+    const room=prefs.environment==='ruins'?ruins:prefs.environment==='palace'?hall:null;
+    if(room){
+      const image=room[+dark],ratio=Math.max(w/image.width,h/image.height);
       const W=image.width*ratio,H=image.height*ratio;
       ctx.drawImage(image,(w-W)/2,(h-H)/2,W,H);
     }
@@ -680,7 +727,7 @@
     const gaze=point[2]*+prefs.gaze;
     cursor=[approach(cursor[0],point[0],13),approach(cursor[1],point[1],13),approach(cursor[2],gaze,10)];
     try{
-      renderer.draw({a:current,b:inbound||current,t:elapsed,flow,progress:ease(blend),sky:color,pointer:cursor,glasses,palace:roomValue,ears:earAngles()});
+      renderer.draw({a:current,b:inbound||current,t:elapsed,flow,progress:ease(blend),sky:color,pointer:cursor,glasses,room:journey.view,ears:earAngles()});
       if(firstDraw){
         firstDraw=false;
         if(poster){poster.remove();poster=null;}
@@ -694,16 +741,16 @@
       ended=true;console.warn(error);report('error','画面未能完成绘制，请尝试重新加载。');return;
     }
     const aiming=cursor[2]!==gaze||gaze&&(cursor[0]!==point[0]||cursor[1]!==point[1]);
-    if(!prefs.still||inbound||colorTime<1||roomTime<1||aiming||glasses!==+prefs.glasses)wake();
+    if(!prefs.still||inbound||colorTime<1||journey.view.active||aiming||glasses!==+prefs.glasses)wake();
     else previous=last=0;
   }
   function update(patch={}){
     ++revision;
     const before=keyOf(prefs),quality=prefs.quality;
-    for(const [k,values] of Object.entries({environment:['clouds','palace'],haircut:['loose','pony','twin','braids'],shadow:['natural','pool','cast','echo','glass','off'],posemode:['arc','mist','cut'],pose:['float','kneel'],theme:['black','white'],shoes:['on','off','heel'],
+    for(const [k,values] of Object.entries({environment:['clouds','palace','ruins'],haircut:['loose','pony','twin','braids'],shadow:['natural','pool','cast','echo','glass','off'],posemode:['arc','mist','cut'],pose:['float','kneel'],theme:['black','white'],shoes:['on','off','heel'],
       background:['bright','dark'],sky:['day','dusk','night']}))if(values.includes(patch[k]))prefs[k]=patch[k];
-    for(const k of ['glasses','dust','gaze','still','ears','earclick','front','posecycle'])if(typeof patch[k]==='boolean')prefs[k]=patch[k];
-    for(const [k,bounds] of Object.entries({shadowstrength:[0,160],poseseconds:[1,6],speed:[.3,1.5],hair:[0,1.5],fog:[0,1.5],transition:[1,40],quality:[1,4],skirt:[0,1.5],cloud:[0,2],pos:[20,80],zoom:[60,100],light:[65,120],warmth:[-50,50]}))
+    for(const k of ['glasses','dust','gaze','still','ears','earclick','front','posecycle','syncFlight'])if(typeof patch[k]==='boolean')prefs[k]=patch[k];
+    for(const [k,bounds] of Object.entries({sceneseconds:[2,12],shadowstrength:[0,160],poseseconds:[1,6],speed:[.3,1.5],hair:[0,1.5],fog:[0,1.5],transition:[1,40],quality:[1,4],skirt:[0,1.5],cloud:[0,2],pos:[20,80],zoom:[60,100],light:[65,120],warmth:[-50,50]}))
       if(Number.isFinite(+patch[k]))prefs[k]=clamp(+patch[k],...bounds);
     prefs.quality=Math.round(prefs.quality);
     if(quality!==prefs.quality)dirtySize=true;
@@ -744,7 +791,7 @@
     const [center,scale]=placement(rect.width/rect.height);
     const q=lerp(current.flags[0],inbound?.flags[0]??current.flags[0],ease(blend));
     const x=543+1448*((e.clientX-rect.left)-center*rect.width)/(scale*rect.height);
-    const y=724+1448*((e.clientY-rect.top)-.501*rect.height)/(scale*rect.height);
+    const y=724+1448*((e.clientY-rect.top)-(.501-.029*journey.view.wind)*rect.height)/(scale*rect.height);
     const side=x>515?1:0;
     const dx=x-(side?625+42*q:405-6*q),dy=y-(side?103-2*q:175-12*q);
     if(Math.hypot(dx/96,dy/95)>1)return;
@@ -772,7 +819,7 @@
     pause(value){hostPause=!!value;playback();},
     fps(n){if(Number.isFinite(+n))limit=+n>0?clamp(+n,1,240):60;last=0;wake();},
     get state(){return {...prefs,renderer:renderer?.mode||'loading',portrait:current?.key,next:inbound?.key,
-      progress:ease(blend),palace:roomValue,earAngles:earAngles(),time:elapsed,flow,stats:renderer?.stats,paused:paused(),cursor:cursor.slice(),glasses,brightness:prefs.light,light:color.slice()};}
+      progress:ease(blend),palace:journey.view.depth,ruin:journey.view.ash,room:journey.view,arrived:journey.view.arrived,earAngles:earAngles(),time:elapsed,flow,stats:renderer?.stats,paused:paused(),cursor:cursor.slice(),glasses,brightness:prefs.light,light:color.slice()};}
   });
   // Let the schedule choose the first image before decoding any artwork.
   requestAnimationFrame(()=>{if(!configured)update();});
