@@ -2,9 +2,9 @@
 
 > **在线预览入口**：**[https://wallpaper-themes.github.io/](https://wallpaper-themes.github.io/)**
 >
-> 本仓库为 `wallpaper-themes` 组织下**唯一的公开 GitHub Pages 预览站点**，一站式收录全部 **10 款** 壁纸的轻量网页互动预览。完整 4K 无损原图、大体积原始动态视频与工程包均存放于私有总库 [`wallpaper-themes/wallpaper-themes`](https://github.com/wallpaper-themes/wallpaper-themes)。
+> 本仓库为 `wallpaper-themes` 组织下**唯一的公开 GitHub Pages 预览站点**，一站式收录全部 **11 款** 壁纸的轻量网页互动预览。完整 4K 无损原图、大体积原始动态视频与工程包均存放于私有总库 [`wallpaper-themes/wallpaper-themes`](https://github.com/wallpaper-themes/wallpaper-themes)。
 
-## 全部 10 款直达预览链接
+## 全部 11 款直达预览链接
 
 | # | 作品名称 | 类型 | 在线预览直达 | Steam 创意工坊 | 私有总库分支 |
 | :-: | :--- | :---: | :--- | :--- | :--- |
@@ -18,3 +18,4 @@
 | 8 | **《Kimi · 月下钢琴曲丨月与棱镜》** | 交互动态壁纸 | [在线预览](https://wallpaper-themes.github.io/kimi-moonlight-prism/) | [`3864941524`](https://steamcommunity.com/sharedfiles/filedetails/?id=3864941524) | [`kimi-moonlight-prism`](https://github.com/wallpaper-themes/wallpaper-themes/tree/kimi-moonlight-prism) |
 | 9 | **《暗黑童话诗集 · P1 横卷篇（巨鲸与雪夜）》** | 纯观赏画廊 | [在线预览](https://wallpaper-themes.github.io/dark-fairy-tale-p1/) | — | [`dark-fairy-tale-p1`](https://github.com/wallpaper-themes/wallpaper-themes/tree/dark-fairy-tale-p1) |
 | 10 | **Carbon · Live2D动态壁纸** | 纯观赏画廊 | [在线预览](https://wallpaper-themes.github.io/live2d-40s-1080p/) | — | [`live2d-40s-1080p`](https://github.com/wallpaper-themes/wallpaper-themes/tree/live2d-40s-1080p) |
+| 11 | **《普瑞赛斯「永恒的共犯」》** | 交互动态壁纸 | [作品预览](https://wallpaper-themes.github.io/priestess-eternal-accomplice/) | [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3867612411) | [私有总库分支](https://github.com/wallpaper-themes/wallpaper-themes/tree/priestess-eternal-accomplice) |
