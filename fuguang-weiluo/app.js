@@ -1,10 +1,10 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const {defaults,labels,groups,limits,toggles,pad,validate,at,opposite,renderState}=window.FloatingHour;
+  const {defaults,labels,groups,limits,toggles,validate,at,renderState}=window.FloatingHour;
   const engine=window.Prism, controls=$('controls'), settings=$('settings');
   const choices=Array.from(document.querySelectorAll('button[data-key]'));
-  const tabs=[0,1,2].map(i=>$('tab-'+i));
+  const tabs=[0,1,2,3,4].map(i=>$('tab-'+i));
   const namespace='fuguang.mist.1.';
   const keyFor=group=>group==='mode'?'sky':group;
   const load=name=>{
@@ -22,13 +22,58 @@
   prefs.music=false;
   if(['white','black','auto'].includes(query.get('theme')))prefs.theme=query.get('theme');
   if(['float','kneel'].includes(query.get('pose')))prefs.pose=query.get('pose');
+  // Share a particular look without changing saved browser preferences on load.
+  const showcase=query.get('showcase')==='hall';
+  const requested=showcase?{
+    theme:'white',background:'linked',mode:'linked',pose:'float',shoes:'heel',haircut:'braids',
+    environment:'palace',shadow:'glass',posemode:'arc',posecycle:true,posehold:8,poseseconds:3,
+    still:false,earclick:true,ears:true,pos:62,zoom:96,transition:3,
+    clock:true,clockstyle:'legend',clockscale:100,clockside:'auto',clockdate:true,
+    spectrum:true,spectrumstyle:'organ',spectrumgain:100,lore:true,loremode:'verse',
+    lorechapter:'linked',lorebox:'vellum',lorepos:'auto',loreopacity:92,loredelay:12
+  }:{};
+  if(showcase&&['white','black','auto'].includes(query.get('theme')))requested.theme=query.get('theme');
+  if(showcase&&['float','kneel'].includes(query.get('pose')))requested.pose=query.get('pose');
+  for(const key of ['haircut','shoes','environment','shadow','loremode','lorechapter','posemode','clockside'])
+    if(query.has(key))requested[key]=query.get(key);
+  for(const key of ['clock','spectrum']){
+    if(!query.has(key))continue;
+    const value=query.get(key),style=key+'style';
+    if(Object.prototype.hasOwnProperty.call(labels[style],value)){requested[key]=true;requested[style]=value;}
+    else if(value==='off'||value==='on')requested[key]=value==='on';
+  }
+  for(const key of ['lore','posecycle','eastern'])if(query.has(key))requested[key]=query.get(key)==='on';
+  prefs=validate(requested,prefs).state;
   let lightPreview=query.get('preset')==='light';
   const rate=Number(query.get('fps'));
   if(rate>0||lightPreview)engine?.fps(rate>0?rate:30);
   const timeLinked=()=>prefs.mode==='linked'&&prefs.theme==='auto';
   const scheduled=g=>prefs[g]==='auto'||(g==='mode'&&timeLinked());
-  let prevFrame='', prevError='', firstWake=true;
+  let prevFrame='', prevError='';
   const sleeping=()=>pausedByHost||document.hidden;
+  // The requested pose stays persistent. Alternating appearances are local
+  // playback state. A pause freezes the remaining dwell time.
+  let visiblePose=prefs.pose,loop=0,deadline=0,rest=0,loopKey='',busy=false,ready=false;
+  function stopLoop(remain=false){
+    if(remain&&deadline)rest=Math.max(1,deadline-performance.now());
+    else if(!remain)rest=0;
+    clearTimeout(loop);loop=deadline=0;
+  }
+  function syncPose(reset=false){
+    const id=[prefs.pose,prefs.posecycle,prefs.posehold,prefs.still].join('/');
+    if(reset||id!==loopKey){
+      loopKey=id;stopLoop();visiblePose=prefs.pose;busy=false;
+    }
+    if(!prefs.posecycle||prefs.still||!ready)return;
+    if(sleeping()){stopLoop(true);return}
+    if(loop)return;
+    const duration=rest||((prefs.posehold+(busy&&prefs.posemode!=='cut'?prefs.poseseconds:0))*1000);
+    rest=0;deadline=performance.now()+duration;
+    loop=setTimeout(()=>{
+      loop=deadline=0;visiblePose=visiblePose==='float'?'kneel':'float';busy=true;
+      if(!host)sync();update();
+    },duration);
+  }
   function notice(message,duration=2600){
     clearTimeout(noticeTimer);
     $('notice').hidden=!message;
@@ -45,6 +90,14 @@
     },ms);
   }
   window.addEventListener('mist-blocked',e=>notice(e.detail,4500));
+  window.addEventListener('mist-ear',()=>{
+    if(host||!settings.hidden||!prefs.lore)return;
+    // Keep the response readable on a phone where the dock covers the folio.
+    if(innerWidth<760||innerWidth/innerHeight<=.66){
+      clearTimeout(wakeTimer);
+      controls.classList.remove('awake');
+    }
+  });
   function showRenderStatus(detail){
     if(!detail)return;
     const message=detail.mode==='webgl'?'':detail.message;
@@ -57,27 +110,26 @@
   function update(){
     clearTimeout(clockTimer);
     const now=new Date(), active=at(prefs,now);
+    syncPose();
+    document.body.dataset.background=active.background;
+    document.body.dataset.sky=active.sky;
+    window.MistClock.update(prefs,now);
+    window.MistStory.update(prefs,active,sleeping());
     window.MistMedia.sync(prefs,host,sleeping());
     const {theme,background,sky,next}=active;
-    const frame=renderState(prefs,active);
+    const frame=renderState({...prefs,pose:visiblePose},active);
     if(lightPreview&&!host)frame.quality=2;
     const key=JSON.stringify(frame);
     if(key!==prevFrame && engine){
       engine.update(frame);
       prevFrame=key;
     }
-    document.body.dataset.background=background;
-    document.body.dataset.sky=sky;
+    document.body.dataset.environment=prefs.environment;
     document.body.style.setProperty('--fade',prefs.transition+'s');
     const summary=[labels.theme[theme],labels.background[background],labels.mode[sky]].join(' · ');
     $('summary').textContent=summary;
-    $('current').textContent=summary+' · '+labels.pose[prefs.pose];
-    $('scene').setAttribute('aria-label',summary+' · '+labels.pose[prefs.pose]+' · '+labels.shoes[prefs.shoes]);
-    $('calendar').hidden=!prefs.clock;
-    if(prefs.clock){
-      $('time').textContent=pad(now.getHours())+':'+pad(now.getMinutes());
-      $('date').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日　星期'+'日一二三四五六'[now.getDay()];
-    }
+    $('current').textContent=summary+' · '+labels.pose[visiblePose];
+    $('scene').setAttribute('aria-label',summary+' · '+labels.pose[visiblePose]+' · '+labels.shoes[prefs.shoes]+' · '+labels.haircut[prefs.haircut]+' · '+labels.environment[prefs.environment]);
     for(const g of Object.keys(groups)){
       const when=next[g], current=labels[g][active[keyFor(g)]];
       $('hint-'+g).textContent=when?prefs[when+'time']+' 切至'+labels[g][when]:
@@ -95,11 +147,12 @@
     }
   }
   function sync(syncTimes=false){
-    for(const b of choices)b.setAttribute('aria-pressed',String((lightPreview&&!host&&b.dataset.key==='quality'?'2':prefs[b.dataset.key])===b.dataset.value));
+    for(const b of choices)b.setAttribute('aria-pressed',String((lightPreview&&!host&&b.dataset.key==='quality'?'2':b.dataset.key==='pose'?visiblePose:prefs[b.dataset.key])===b.dataset.value));
     for(const key of toggles)$(key).checked=prefs[key];
     for(const key of Object.keys(limits)){
       $(key).value=prefs[key];
-      $('show-'+key).textContent=prefs[key]+(key==='transition'?' 秒':'%');
+      $('show-'+key).textContent=key==='loredelay'&&prefs[key]===0?'手动':
+        prefs[key]+(['transition','poseseconds','posehold','loredelay'].includes(key)?' 秒':'%');
     }
     if(syncTimes)for(const group of Object.keys(groups))syncSchedule(group);
     $('explain-background').textContent={
@@ -107,10 +160,27 @@
       auto:'只按这组时间切换背景，不受人物配色影响。',
       bright:'人物换色时仍保留亮雾。',dark:'人物换色时仍保留暗雾。'
     }[prefs.background];
-    $('poseLabel').textContent=prefs.pose==='float'?'跪坐':'悬空';
+    $('poseLabel').textContent=visiblePose==='float'?'跪坐':'悬空';
+    $('placeLabel').textContent=prefs.environment==='palace'?'云海':'圣堂';
+    $('motion-settings').hidden=prefs.still;
+    $('motion-static').hidden=!prefs.still;
+    $('row-poseseconds').hidden=prefs.posemode==='cut';
+    $('row-posehold').hidden=!prefs.posecycle;
+    $('row-shadowstrength').hidden=prefs.shadow==='off';
+    $('clock-options').hidden=!prefs.clock;
+    $('row-eastern').hidden=prefs.clockstyle!=='arabian';
+    $('spectrum-options').hidden=!prefs.spectrum;
+    $('placement-options').hidden=!prefs.spectrum&&!prefs.clock;
+    $('loreOptions').hidden=$('loreFormat').hidden=!prefs.lore;
+    $('row-loretext').hidden=prefs.loremode!=='custom';
+    $('chapterOptions').hidden=prefs.loremode==='custom';
+    $('prevVerse').parentElement.hidden=$('row-loredelay').hidden=['custom','preface'].includes(prefs.loremode);
+    if(document.activeElement!==$('loretext'))$('loretext').value=prefs.loretext;
+    $('ears').disabled=$('earclick').disabled=prefs.still;
+    $('match').hidden=!prefs.clock;
     $('listen').setAttribute('aria-pressed', String(prefs.music&&prefs.volume>0));
     $('listenLabel').textContent=prefs.music&&prefs.volume>0?'暂停':'配乐';
-    $('shoeLabel').textContent=prefs.shoes==='on'?'脱鞋':'穿鞋';
+    $('shoeLabel').textContent={on:'高跟鞋',heel:'脱鞋',off:'平底鞋'}[prefs.shoes];
     for(const key of ['gaze','glasses'])$(key+'Quick').setAttribute('aria-pressed',String(prefs[key]));
   }
   function apply(changes){
@@ -119,7 +189,7 @@
     const old=prefs;
     prefs=validate(changes,prefs).state;
     for(const group of Object.keys(groups))if(old[group]!==prefs[group]||(group==='mode'&&old.theme!==prefs.theme))syncSchedule(group);
-    save('browser');sync();update();wake();
+    syncPose(changes.pose!==undefined);save('browser');sync();update();wake();
   }
   function timeEdit(group){
     if(host)return;
@@ -139,6 +209,7 @@
       tab.tabIndex=index===i?0:-1;
       $('pane-'+i).hidden=i!==index;
     });
+    controls.classList.toggle('accessories',index>=3);
     $('scroll').scrollTop=0;
     if(focus)tabs[index].focus({preventScroll:true});
   }
@@ -164,7 +235,7 @@
   tabs.forEach((tab,i)=>{
     tab.onclick=()=>selectTab(i);
     tab.onkeydown=e=>{
-      const target={ArrowLeft:(i+2)%3,ArrowRight:(i+1)%3,Home:0,End:2}[e.key];
+      const target={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
       if(target!=null){e.preventDefault();selectTab(target,true)}
     };
   });
@@ -180,8 +251,17 @@
     display(false,true);
   };
   $('reset').onclick=()=>{apply(browserDefaults);sync(true);notice('已恢复默认设置')};
-  $('poseQuick').onclick=()=>apply({pose:prefs.pose==='float'?'kneel':'float'});
-  $('shoeQuick').onclick=()=>apply({shoes:prefs.shoes==='on'?'off':'on'});
+  $('poseQuick').onclick=()=>apply({pose:visiblePose==='float'?'kneel':'float'});
+  $('shoeQuick').onclick=()=>apply({shoes:{on:'heel',heel:'off',off:'on'}[prefs.shoes]});
+  $('placeQuick').onclick=()=>apply({environment:prefs.environment==='palace'?'clouds':'palace'});
+  $('loretext').oninput=()=>apply({loretext:$('loretext').value});
+  $('loretext').onblur=()=>{$('loretext').value=prefs.loretext};
+  $('match').onclick=()=>{
+    const idx=Object.keys(labels.clockstyle).indexOf(prefs.clockstyle);
+    apply({spectrumstyle:Object.keys(labels.spectrumstyle)[idx]||'dust'});
+  };
+  $('demo').onclick=()=>window.MistMedia.preview();
+  $('playMusic').onclick=()=>$('listen').click();
   $('listen').onclick=()=>apply(prefs.music&&prefs.volume>0?{music:false}:{music:true,volume:prefs.volume||35});
   for(const key of ['glasses','gaze'])$(key+'Quick').onclick=()=>{
     apply({[key]:!prefs[key]});
@@ -207,11 +287,12 @@
       else controls.classList.remove('awake');
       return;
     }
-    if(event.key?.toLowerCase()==='s'&&event.target?.tagName!=='INPUT')display(settings.hidden,true);
+    if(event.key?.toLowerCase()==='s'&&!['INPUT','TEXTAREA'].includes(event.target?.tagName))display(settings.hidden,true);
     if(event.key==='Tab')wake();
   });
   document.addEventListener('pointerdown',e=>{
     if(host)return;
+    if(e.target.closest?.('#story'))return;
     if(!controls.contains(e.target) && !settings.hidden)display(false);
     wake();
   },{passive:true});
@@ -222,20 +303,23 @@
   document.addEventListener('focusin',()=>{if(!host)wake()});
   function visibility(){
     engine?.pause(sleeping());
-    if(sleeping()){clearTimeout(clockTimer);window.MistMedia.sync(prefs,host,true)}
+    if(sleeping()){
+      clearTimeout(clockTimer);stopLoop(true);window.MistStory.pause(true);
+      window.MistMedia.sync(prefs,host,true);
+    }
     else update();
   }
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pageshow',visibility);
   window.addEventListener('focus',visibility);
-  window.addEventListener('pagehide',()=>{engine?.pause(true);clearTimeout(clockTimer);window.MistMedia.sync(prefs,host,true);});
+  window.addEventListener('pagehide',()=>{engine?.pause(true);clearTimeout(clockTimer);stopLoop(true);window.MistStory.pause(true);window.MistMedia.sync(prefs,host,true);});
   // The desktop host sends property deltas. Keep the last valid copy of each clock.
   function attachHost(){
     if(host)return;
     host=true;
     clearTimeout(wakeTimer);
     controls.hidden=true;
-    prefs=load('native');rawHost={...prefs};
+    prefs=load('native');rawHost={...prefs};loopKey='';
   }
   window.wallpaperPropertyListener={
     applyUserProperties(properties){
@@ -250,6 +334,7 @@
       update();
     },
     applyGeneralProperties(settings){
+      window.MistMedia.fps(Number(settings?.fps));
       if(settings?.fps!=null && Number(settings.fps)>0)engine?.fps?.(Number(settings.fps));
     },
     setPaused(value){
@@ -260,6 +345,10 @@
   if(typeof window.wallpaperRegisterAudioListener==='function'||typeof window.wallpaperRegisterMediaPropertiesListener==='function')attachHost();
   sync(true);update();
   if(document.hidden)visibility();
+  window.addEventListener('mist-ready',()=>{
+    ready=true;syncPose();
+    if(!host&&!prefs.music&&requested.spectrum&&(query.get('demo')==='1'||showcase))window.MistMedia.preview();
+  },{once:true});
   // A real host owns the properties and must never show the browser controls.
   setTimeout(()=>{if(!host){controls.hidden=false;wake(10500)}},120);
 })();

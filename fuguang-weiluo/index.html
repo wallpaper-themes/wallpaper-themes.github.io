@@ -6,12 +6,24 @@
 <meta name="color-scheme" content="light dark">
 <title>浮光未落 · 光影之间</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="story.css">
 </head>
 <body data-background="bright" data-sky="day">
 <main id="stage" aria-label="浮光未落 · 光影之间">
   <canvas id="scene" role="img" aria-label="猫耳少女与流动的云雾"></canvas>
   <canvas id="spectrumView" hidden aria-hidden="true"></canvas>
-  <div id="calendar" hidden><time id="time"></time><span id="date"></span></div>
+  <div id="calendar" hidden>
+    <div id="readout"><time id="time"></time><span id="date"></span></div>
+    <div id="dial" aria-hidden="true"></div>
+  </div>
+  <aside id="story" hidden aria-label="浮光手记">
+    <div class="pageInset">
+      <div id="storyHeader"><i></i><span id="chapterTitle"></span><i></i></div>
+      <div id="passage" aria-live="off"></div>
+      <div id="folio"><button id="earlier" type="button" aria-label="上一句">‹</button><span id="pageMark"></span><button id="later" type="button" aria-label="下一句">›</button></div>
+    </div>
+  </aside>
+  <div id="spark" hidden aria-hidden="true"></div>
   <noscript>请使用启用 JavaScript 的浏览器打开动态壁纸。</noscript>
 </main>
 <div id="controls" hidden>
@@ -27,7 +39,8 @@
   </div>
   <nav id="dock" class="hud" aria-label="快速操作">
     <button id="poseQuick" title="切换悬空与跪坐"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5Q12 2 21 7.5M3 16.5Q12 22 21 16.5M12 3v18m-3-10 3-3 3 3m-6 2 3 3 3-3"/></svg><span id="poseLabel">换姿势</span></button>
-    <button id="shoeQuick" title="切换穿鞋与脱鞋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7Q9 12 13 12q1-1 1-2l6 4c2 2 1 4-2 4H5Q1 18 4 7Z M3.5 15Q12 17 21 16M9.5 10 13 16"/></svg><span id="shoeLabel">脱鞋</span></button>
+    <button id="shoeQuick" title="切换平底鞋、高跟鞋与脱鞋"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7Q9 12 13 12q1-1 1-2l6 4c2 2 1 4-2 4H5Q1 18 4 7Z M3.5 15Q12 17 21 16M9.5 10 13 16"/></svg><span id="shoeLabel">脱鞋</span></button>
+    <button id="placeQuick" title="切换云海与圣堂"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 20V9l3-3 2 2V5l3-4 3 4v3l2-2 3 3v11M9 20v-6l3-3 3 3v6M7 10v3m10-3v3"/></svg><span id="placeLabel">圣堂</span></button>
     <button id="listen" title="播放或暂停《雾与微光》" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l11-2v12.5M9 9l11-2"/><ellipse cx="5.7" cy="18" rx="3.3" ry="2.6"/><ellipse cx="16.7" cy="16" rx="3.3" ry="2.6"/></svg><span id="listenLabel">配乐</span></button>
     <div class="sep"></div>
     <button id="gazeQuick" title="视线跟随鼠标" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12q10.5-14.6 21 0-10.5 14.6-21 0Z"/><circle cx="12" cy="12" r="3.7"/><circle cx="13.4" cy="10.5" r=".75" fill="currentColor"/></svg><span>跟随</span></button>
@@ -38,26 +51,77 @@
       <div><h1>浮光未落 <small>光影之间</small></h1><p id="current"></p></div>
       <button id="close" aria-label="关闭设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </header>
-    <div id="tabs" role="tablist" aria-label="设置分类"><button id="tab-0" role="tab" aria-controls="pane-0" aria-selected="true" tabindex="0">人物</button><button id="tab-1" role="tab" aria-controls="pane-1" aria-selected="false" tabindex="-1">光影</button><button id="tab-2" role="tab" aria-controls="pane-2" aria-selected="false" tabindex="-1">动效与声音</button></div>
+    <div id="tabs" role="tablist" aria-label="设置分类"><button id="tab-0" role="tab" aria-controls="pane-0" aria-selected="true" tabindex="0">人物</button><button id="tab-1" role="tab" aria-controls="pane-1" aria-selected="false" tabindex="-1">光影</button><button id="tab-2" role="tab" aria-controls="pane-2" aria-selected="false" tabindex="-1">动效</button><button id="tab-3" role="tab" aria-controls="pane-3" aria-selected="false" tabindex="-1">时钟与频谱</button><button id="tab-4" role="tab" aria-controls="pane-4" aria-selected="false" tabindex="-1">手记</button></div>
     <div id="scroll">
-    <div class="pane" role="tabpanel" id="pane-0" aria-labelledby="tab-0"><section><div class="pair"><div><div class="heading"><h2>姿势</h2></div><div class="segments" role="group" aria-label="姿势"><button type="button" data-key="pose" data-value="float">悬空</button><button type="button" data-key="pose" data-value="kneel">跪坐</button></div></div><div><div class="heading"><h2>鞋履</h2></div><div class="segments" role="group" aria-label="鞋履"><button type="button" data-key="shoes" data-value="on">穿鞋</button><button type="button" data-key="shoes" data-value="off">脱鞋</button></div></div></div></section>
+    <div class="pane" role="tabpanel" id="pane-0" aria-labelledby="tab-0"><section><div class="wardrobe"><div><div class="heading"><h2>姿势</h2></div><div class="segments" role="group" aria-label="姿势"><button type="button" data-key="pose" data-value="float">悬空</button><button type="button" data-key="pose" data-value="kneel">跪坐</button></div></div><div><div class="heading"><h2>鞋履</h2></div><div class="segments" role="group" aria-label="鞋履"><button type="button" data-key="shoes" data-value="on">平底鞋</button><button type="button" data-key="shoes" data-value="heel">高跟鞋</button><button type="button" data-key="shoes" data-value="off">脱鞋</button></div></div></div></section>
+<section><h2>发型</h2><div class="style-grid" role="group" aria-label="发型"><button type="button" data-key="haircut" data-value="loose">原版长发</button><button type="button" data-key="haircut" data-value="braids">星结双辫</button><button type="button" data-key="haircut" data-value="pony">缎带高马尾</button><button type="button" data-key="haircut" data-value="twin">卷发双马尾</button></div>
+  <label class="toggle"><span>猫耳自然轻动</span><input id="ears" type="checkbox" role="switch"></label>
+  <label class="toggle"><span>点击猫耳互动<small>点点左耳或右耳，看看她的反应</small></span><input id="earclick" type="checkbox" role="switch"></label>
+  </section><section id="motion-settings">
+  <div class="heading"><h2>姿势过渡</h2><small>悬空屈膝 ⇄ 静静跪坐</small></div>
+  <div class="segments" role="group" aria-label="姿势过渡"><button type="button" data-key="posemode" data-value="arc">连贯动作</button><button type="button" data-key="posemode" data-value="mist">云雾隐现</button><button type="button" data-key="posemode" data-value="cut">直接切换</button></div>
+  <label id="row-poseseconds" class="slider"><span>动作时长</span><output id="show-poseseconds" for="poseseconds"></output><input type="range" id="poseseconds" min="1" max="6" step="1" value="3"></label>
+  <label class="toggle" id="row-posecycle"><span>自动轮换姿势</span><input id="posecycle" type="checkbox" role="switch"></label>
+  <label id="row-posehold" class="slider"><span>每种姿势停留</span><output id="show-posehold" for="posehold"></output><input type="range" id="posehold" min="8" max="300" step="1" value="45"></label>
+</section>
+<p id="motion-static" hidden>静态画面已开启，姿势会直接切换。可在「动效与声音」中恢复动画。</p>
 <section><div class="heading"><h2>人物配色</h2><small><span id="hint-theme"></span></small></div><div class="segments" role="group" aria-label="人物配色"><button type="button" data-key="theme" data-value="auto">定时</button><button type="button" data-key="theme" data-value="black"><i class="dot black"></i>黑裙</button><button type="button" data-key="theme" data-value="white"><i class="dot white"></i>白裙</button></div><div id="schedule-theme" class="schedule"><div class="starts"><label><span>黑色开始</span><input id="blacktime" type="time" required step="60" aria-label="黑色开始时间"></label><label><span>白色开始</span><input id="whitetime" type="time" required step="60" aria-label="白色开始时间"></label></div><p class="error" id="error-theme" role="alert" hidden></p></div></section>
 <section><label class="toggle"><span>视线跟随鼠标<small>在画面上移动鼠标或滑动手指</small></span><input id="gaze" type="checkbox" role="switch"></label><label class="toggle"><span>佩戴眼镜<small>与视线跟随分别控制</small></span><input id="glasses" type="checkbox" role="switch"></label></section>
 <section><label class="slider"><span>人物横向位置</span><output id="show-pos" for="pos"></output><input type="range" id="pos" min="20" max="80" step="1" value="62"></label><label class="slider"><span>人物高度</span><output id="show-zoom" for="zoom"></output><input type="range" id="zoom" min="60" max="100" step="1" value="96"></label></section>
 </div>
-<div class="pane" role="tabpanel" id="pane-1" aria-labelledby="tab-1" hidden><section><div class="heading"><h2>背景明暗</h2><small><span id="hint-background"></span></small></div><div class="segments" role="group" aria-label="背景明暗"><button type="button" data-key="background" data-value="linked">联动</button><button type="button" data-key="background" data-value="auto">定时</button><button type="button" data-key="background" data-value="bright"><i class="dot bright"></i>亮雾</button><button type="button" data-key="background" data-value="dark"><i class="dot dark"></i>暗雾</button></div><div id="schedule-background" class="schedule"><div class="starts"><label><span>亮雾开始</span><input id="brighttime" type="time" required step="60" aria-label="亮雾开始时间"></label><label><span>暗雾开始</span><input id="darktime" type="time" required step="60" aria-label="暗雾开始时间"></label></div><p class="error" id="error-background" role="alert" hidden></p></div><p id="explain-background">黑衣配亮雾，白衣配暗雾。</p></section>
+<div class="pane" role="tabpanel" id="pane-1" aria-labelledby="tab-1" hidden>
+<section><h2>场景</h2><div class="segments" role="group" aria-label="场景"><button type="button" data-key="environment" data-value="clouds">朦胧云海</button><button type="button" data-key="environment" data-value="palace">星辉圣堂</button></div></section>
+<section><h2>影子</h2><div class="style-grid" role="group" aria-label="影子风格"><button type="button" data-key="shadow" data-value="natural">原版 · 落地</button><button type="button" data-key="shadow" data-value="pool">柔和浅影</button><button type="button" data-key="shadow" data-value="cast">斜光投影</button><button type="button" data-key="shadow" data-value="echo">幽蓝叠影</button><button type="button" data-key="shadow" data-value="glass">水镜倒影</button><button type="button" data-key="shadow" data-value="off">关闭</button></div><label class="slider" id="row-shadowstrength"><span>影子强度</span><output id="show-shadowstrength" for="shadowstrength"></output><input type="range" id="shadowstrength" min="0" max="160" step="1" value="100"></label></section><section><div class="heading"><h2>背景明暗</h2><small><span id="hint-background"></span></small></div><div class="segments" role="group" aria-label="背景明暗"><button type="button" data-key="background" data-value="linked">联动</button><button type="button" data-key="background" data-value="auto">定时</button><button type="button" data-key="background" data-value="bright"><i class="dot bright"></i>亮雾</button><button type="button" data-key="background" data-value="dark"><i class="dot dark"></i>暗雾</button></div><div id="schedule-background" class="schedule"><div class="starts"><label><span>亮雾开始</span><input id="brighttime" type="time" required step="60" aria-label="亮雾开始时间"></label><label><span>暗雾开始</span><input id="darktime" type="time" required step="60" aria-label="暗雾开始时间"></label></div><p class="error" id="error-background" role="alert" hidden></p></div><p id="explain-background">黑衣配亮雾，白衣配暗雾。</p></section>
 <section><div class="heading"><h2>天色</h2><small><span id="hint-mode"></span></small></div><div class="segments" role="group" aria-label="天色"><button type="button" data-key="mode" data-value="linked">联动</button><button type="button" data-key="mode" data-value="auto">定时</button><button type="button" data-key="mode" data-value="day"><i class="dot day"></i>银昼</button><button type="button" data-key="mode" data-value="dusk"><i class="dot dusk"></i>薄暮</button><button type="button" data-key="mode" data-value="night"><i class="dot night"></i>月夜</button></div><div id="schedule-mode" class="schedule"><div class="starts"><label><span>银昼开始</span><input id="daytime" type="time" required step="60" aria-label="银昼开始时间"></label><label><span>薄暮开始</span><input id="dusktime" type="time" required step="60" aria-label="薄暮开始时间"></label><label><span>月夜开始</span><input id="nighttime" type="time" required step="60" aria-label="月夜开始时间"></label></div><p class="error" id="error-mode" role="alert" hidden></p></div></section>
-<section><label class="slider"><span>过渡时长</span><output id="show-transition" for="transition"></output><input type="range" id="transition" min="1" max="40" step="1" value="4"></label><p>联动时，固定黑裙配银昼，固定白裙配月夜。人物定时则跟随三段天色。</p></section>
+<section><label class="slider"><span>配色与天色过渡</span><output id="show-transition" for="transition"></output><input type="range" id="transition" min="1" max="40" step="1" value="4"></label><p>联动时，固定黑裙配银昼，固定白裙配月夜。人物定时则跟随三段天色。</p></section>
 <section><label class="slider"><span>亮度</span><output id="show-light" for="light"></output><input type="range" id="light" min="65" max="120" step="1" value="100"></label><label class="slider"><span>色温 · 冷暖</span><output id="show-warmth" for="warmth"></output><input type="range" id="warmth" min="-50" max="50" step="1" value="0"></label></section>
 </div>
 <div class="pane" role="tabpanel" id="pane-2" aria-labelledby="tab-2" hidden><section><label class="toggle"><span>配乐 · 雾与微光</span><input id="music" type="checkbox" role="switch"></label><label class="slider"><span>配乐音量</span><output id="show-volume" for="volume"></output><input type="range" id="volume" min="0" max="100" step="1" value="35"></label></section>
 <section><div class="heading"><h2>画质</h2></div><div class="segments" role="group" aria-label="画质"><button type="button" data-key="quality" data-value="1">节能</button><button type="button" data-key="quality" data-value="2">柔雾</button><button type="button" data-key="quality" data-value="3">原生</button><button type="button" data-key="quality" data-value="4">逐帧</button></div><p>原生保留屏幕分辨率，逐帧另为每帧重算云层。柔雾只降低云层分辨率，节能限制为 24 帧。</p></section>
 <section><label class="slider"><span>动效速度</span><output id="show-speed" for="speed"></output><input type="range" id="speed" min="30" max="150" step="1" value="100"></label><label class="slider"><span>发丝摆幅</span><output id="show-hair" for="hair"></output><input type="range" id="hair" min="0" max="150" step="1" value="100"></label><label class="slider"><span>云雾浓度</span><output id="show-fog" for="fog"></output><input type="range" id="fog" min="0" max="150" step="1" value="100"></label></section>
-<section><label class="slider"><span>裙摆摆幅</span><output id="show-skirt" for="skirt"></output><input type="range" id="skirt" min="0" max="150" step="1" value="70"></label><label class="slider"><span>云层流速</span><output id="show-cloud" for="cloud"></output><input type="range" id="cloud" min="0" max="200" step="1" value="100"></label><label class="toggle"><span>猫耳轻动</span><input id="ears" type="checkbox" role="switch"></label><label class="toggle"><span>裙摆与脚尖的前景雾</span><input id="front" type="checkbox" role="switch"></label></section>
-<section><label class="toggle"><span>微光粒子</span><input id="dust" type="checkbox" role="switch"></label><label class="toggle"><span>显示时钟</span><input id="clock" type="checkbox" role="switch"></label><label class="toggle"><span>静态画面</span><input id="still" type="checkbox" role="switch"></label></section>
+<section><label class="slider"><span>裙摆摆幅</span><output id="show-skirt" for="skirt"></output><input type="range" id="skirt" min="0" max="150" step="1" value="70"></label><label class="slider"><span>云层流速</span><output id="show-cloud" for="cloud"></output><input type="range" id="cloud" min="0" max="200" step="1" value="100"></label><label class="toggle"><span>裙摆与脚尖的前景雾</span><input id="front" type="checkbox" role="switch"></label></section>
+<section><label class="toggle"><span>微光粒子</span><input id="dust" type="checkbox" role="switch"></label><label class="toggle"><span>静态画面</span><input id="still" type="checkbox" role="switch"></label></section>
 </div>
 
-    <input type="checkbox" id="spectrum" hidden>
+    <div class="pane" role="tabpanel" id="pane-3" aria-labelledby="tab-3" hidden>
+      <section>
+        <label class="toggle" id="row-clock"><span>显示时钟</span><input id="clock" type="checkbox" role="switch"></label>
+        <div id="clock-options">
+          <div class="style-grid" role="group" aria-label="时钟风格"><button type="button" data-key="clockstyle" data-value="legend">中世纪传奇</button><button type="button" data-key="clockstyle" data-value="magic">剑与魔法</button><button type="button" data-key="clockstyle" data-value="classic">古典 · 罗马钟</button><button type="button" data-key="clockstyle" data-value="arabian">阿拉伯 · 星月</button><button type="button" data-key="clockstyle" data-value="sonnet">十四行诗</button><button type="button" data-key="clockstyle" data-value="epic">英雄史诗</button><button type="button" data-key="clockstyle" data-value="requiem">亡灵序曲</button><button type="button" data-key="clockstyle" data-value="plain">原版 · 简约</button></div>
+          <label id="row-clockscale" class="slider"><span>时钟大小</span><output id="show-clockscale" for="clockscale"></output><input type="range" id="clockscale" min="65" max="135" step="1" value="100"></label>
+          <label class="toggle" id="row-clockdate"><span>显示日期</span><input id="clockdate" type="checkbox" role="switch"></label>
+          <label class="toggle" id="row-eastern"><span>东阿拉伯数字<small>例　١٢:٣٤</small></span><input id="eastern" type="checkbox" role="switch"></label>
+        </div>
+      </section>
+      <section>
+        <label class="toggle" id="row-spectrum"><span>星尘频谱<small>网页随配乐跳动，桌面随系统音频跳动</small></span><input id="spectrum" type="checkbox" role="switch"></label>
+        <div id="spectrum-options">
+          <div class="style-grid" role="group" aria-label="频谱风格"><button type="button" data-key="spectrumstyle" data-value="organ">圣堂管风琴</button><button type="button" data-key="spectrumstyle" data-value="blades">星辉剑阵</button><button type="button" data-key="spectrumstyle" data-value="lyre">月桂竖琴</button><button type="button" data-key="spectrumstyle" data-value="orbit">星月花窗</button><button type="button" data-key="spectrumstyle" data-value="ripple">诗行涟漪</button><button type="button" data-key="spectrumstyle" data-value="wings">战歌双翼</button><button type="button" data-key="spectrumstyle" data-value="souls">幽蓝魂火</button><button type="button" data-key="spectrumstyle" data-value="dust">原版 · 星尘</button></div>
+          <label id="row-spectrumgain" class="slider"><span>频谱灵敏度</span><output id="show-spectrumgain" for="spectrumgain"></output><input type="range" id="spectrumgain" min="20" max="200" step="1" value="100"></label>
+          <div class="audition"><button id="demo" type="button">预览 8 秒</button><button id="playMusic" type="button">播放配乐</button><button type="button" id="match">搭配时钟</button></div>
+          <p id="audioTip" role="status"></p>
+        </div>
+      </section>
+      <section id="placement-options"><h2>时钟与频谱位置</h2>
+        <div class="segments" role="group" aria-label="时钟与频谱位置"><button type="button" data-key="clockside" data-value="auto">自动</button><button type="button" data-key="clockside" data-value="left">左侧</button><button type="button" data-key="clockside" data-value="right">右侧</button></div>
+        <p>自动放在人物另一侧，竖屏时会调整布局。</p>
+      </section>
+    </div>
+    <div class="pane" id="pane-4" role="tabpanel" aria-labelledby="tab-4" hidden>
+      <section>
+        <label class="toggle"><span>显示浮光手记<small>点正文翻页，也可以点击猫耳</small></span><input id="lore" type="checkbox" role="switch"></label>
+        <div id="loreOptions"><div class="segments" role="group" aria-label="文字排布"><button type="button" data-key="loremode" data-value="verse">单句</button><button type="button" data-key="loremode" data-value="chapter">章节</button><button type="button" data-key="loremode" data-value="preface">卷首语</button><button type="button" data-key="loremode" data-value="custom">自定义</button></div>
+        <div id="chapterOptions"><h2>篇章</h2><div class="style-grid" role="group" aria-label="篇章"><button type="button" data-key="lorechapter" data-value="linked">随景</button><button type="button" data-key="lorechapter" data-value="dawn">晨雾</button><button type="button" data-key="lorechapter" data-value="dusk">暮钟</button><button type="button" data-key="lorechapter" data-value="night">月色</button><button type="button" data-key="lorechapter" data-value="hall">圣堂</button><button type="button" data-key="lorechapter" data-value="poem">十四行诗</button></div>
+        <p>「随景」跟随银昼、薄暮、月夜和圣堂切换篇章。</p>
+        <div class="audition"><button id="prevVerse">上一页</button><button id="nextVerse">下一页</button></div></div>
+        <label id="row-loretext"><span>自定义短句</span><textarea id="loretext" rows="3" maxlength="96" placeholder="写给她的一句话"></textarea></label>
+        </div>
+      </section>
+      <section id="loreFormat"><h2>底衬</h2><div class="segments" role="group" aria-label="文字框底衬"><button type="button" data-key="lorebox" data-value="vellum">雾面</button><button type="button" data-key="lorebox" data-value="ink">墨晶</button><button type="button" data-key="lorebox" data-value="bare">无底衬</button></div>
+        <h2>文字位置</h2><div class="segments" role="group" aria-label="文字框位置"><button type="button" data-key="lorepos" data-value="auto">自动</button><button type="button" data-key="lorepos" data-value="left">左侧</button><button type="button" data-key="lorepos" data-value="right">右侧</button></div>
+        <label class="slider" id="row-loreopacity"><span>文字不透明度</span><output id="show-loreopacity" for="loreopacity"></output><input type="range" id="loreopacity" min="30" max="100" step="1" value="92"></label><label class="slider" id="row-loredelay"><span>换页间隔</span><output id="show-loredelay" for="loredelay"></output><input type="range" id="loredelay" min="0" max="90" step="1" value="16"></label>
+      </section>
+    </div>
     <p id="storage" class="error" hidden>当前浏览器限制存储，本次设置只在页面打开期间有效。</p>
     <p id="renderStatus" role="status" hidden></p>
     </div>
@@ -66,9 +130,17 @@
 </div>
 <div id="notice" hidden role="status"></div>
 <script src="resources.js"></script>
+<script src="mesh.js"></script>
+<script src="rig.js"></script>
+<script src="outfit.js"></script>
+<script src="compat.js"></script>
 <script src="engine.js"></script>
 <script src="time.js"></script>
+<script src="digits.js"></script>
+<script src="ornament.js"></script>
+<script src="spectrum.js"></script>
 <script src="media.js"></script>
+<script src="story.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

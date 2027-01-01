@@ -5,13 +5,13 @@
   'use strict';
   const R=window.PrismResources;
   let canvas=document.getElementById('scene');
-  const prefs={pose:'float',theme:'black',shoes:'on',sky:'day',background:'bright',gaze:false,
+  const prefs={environment:'clouds',haircut:'loose',shadow:'natural',shadowstrength:100,earclick:true,posecycle:false,posemode:'arc',poseseconds:3,pose:'float',theme:'black',shoes:'on',sky:'day',background:'bright',gaze:false,
     glasses:false,dust:true,still:false,quality:3,transition:4,speed:1,hair:1,fog:1,skirt:.7,ears:true,front:true,cloud:1,light:100,warmth:0,pos:62,zoom:96};
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(x,h));
   const ease=x=>x*x*(3-2*x);
   const lerp=(a,b,k)=>a+(b-a)*k;
-  const keyOf=s=>[s.pose,s.theme,s.shoes].join('-');
-  const metadata=key=>{const [p,t,s]=key.split('-');return [+(p==='kneel'),+(t==='white'),+(s==='on')];};
+  const keyOf=s=>[s.pose,s.theme,s.shoes].join('-')+(s.haircut==='loose'?'':'-'+s.haircut);
+  const metadata=key=>{const [p,t,s]=key.split('-');return [+(p==='kneel'),+(t==='white'),s==='heel'?2:+(s==='on')];};
   const lighting=s=>[+(s.sky==='day'),+(s.sky==='dusk'),+(s.sky==='night'),+(s.background==='dark')];
   function noiseBytes(){
     const data=atob(R.noise), bytes=new Uint8Array(data.length);
@@ -31,33 +31,43 @@
   }
   // The slow, full-resolution cloud field runs on its own clock. Portrait,
   // reflection, eyes, foreground wisps and point lights use the display clock.
-  function gpuRenderer(gl){
+  async function gpuRenderer(gl){
+    const asyncLink=gl.getExtension('KHR_parallel_shader_compile');
     function compile(type,source){
       const shader=gl.createShader(type);
       gl.shaderSource(shader,source);gl.compileShader(shader);
-      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
       return shader;
     }
-    function program(source){
+    async function program(source){
       const handle=gl.createProgram(), u={handle};
       for(const [type,code] of [[gl.VERTEX_SHADER,R.vertex],[gl.FRAGMENT_SHADER,source]]){
         const s=compile(type,code);gl.attachShader(handle,s);gl.deleteShader(s);
       }
-      gl.bindAttribLocation(handle,0,'aPosition');gl.linkProgram(handle);
+      gl.bindAttribLocation(handle,0,'aPosition');gl.bindAttribLocation(handle,1,'aPose');gl.linkProgram(handle);
+      if(asyncLink){
+        while(!gl.getProgramParameter(handle,asyncLink.COMPLETION_STATUS_KHR)){
+          if(gl.isContextLost())throw Error('Lost WebGL while linking');
+          await new Promise(resolve=>setTimeout(resolve,28));
+        }
+      }
       if(!gl.getProgramParameter(handle,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(handle));
       gl.useProgram(handle);
-      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase'.split(' '))
+      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase Rig NearLeg FarLeg Palace Shadow Ears'.split(' '))
         u[name]=gl.getUniformLocation(handle,'u'+name);
-      ['Image0','Mask0','Image1','Mask1','Noise','Back0','Back1'].forEach((name,i)=>{
+      ['Image0','Mask0','Image1','Mask1','Noise','Back0','Back1','Pieces'].forEach((name,i)=>{
         const loc=gl.getUniformLocation(handle,'u'+name);
         if(loc!==null)gl.uniform1i(loc,i);
       });
       return u;
     }
-    const cloud=program(R.cloud), scene=program(R.fragment);
+    const [cloud,scene]=await Promise.all([program(R.cloud),program(R.fragment)]);
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    const screen=gl.createBuffer(), mesh=gl.createBuffer(), cells=gl.createBuffer();
+    const rig=window.FloatingRig;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,cells);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,rig.index,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,screen);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     function tex(unit,img=null,width=0,height=0,noise=false){
@@ -70,11 +80,26 @@
       return texture;
     }
     tex(4,null,512,512,true);
+    // Prepare the occlusion map alongside the existing noise texture. A first
+    // click should not have to create a Canvas or read its pixels synchronously.
+    tex(7,rig.joints());
+    let warmed=false;
+    function drawRig(k,u,center,height,aspect){
+      const frame=rig.frame(k,center,height,aspect);
+      gl.uniform4fv(u.FarLeg,frame.far);gl.uniform4fv(u.NearLeg,frame.near);
+      gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
+      gl.bufferData(gl.ARRAY_BUFFER,frame.vertices,gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0,2,gl.FLOAT,false,24,0);
+      gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,24,8);
+      gl.drawElements(gl.TRIANGLES,rig.index.length,gl.UNSIGNED_SHORT,0);
+      gl.disableVertexAttribArray(1);
+      gl.bindBuffer(gl.ARRAY_BUFFER,screen);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    }
     const active=new Map(), slots=['',''], fbo=gl.createFramebuffer();
     const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const maxScreen=Array.from(gl.getParameter(gl.MAX_VIEWPORT_DIMS),n=>Math.min(n,maxSize));
     function bind(entry,slot){
-      if(slots[slot]===entry.key)return;
+      if(slots[slot]===entry.key&&active.has(entry.key))return;
       const start=slot*2;
       if(!active.has(entry.key)){
         active.set(entry.key,[tex(start,entry.rgb),tex(start+1,entry.mask)]);
@@ -84,15 +109,32 @@
       });
       slots[slot]=entry.key;
     }
+    let architecture=null;
+    function useHall(){
+      if(!architecture){
+        architecture=[tex(0,hall[0]),tex(2,hall[1])];
+        if(gl.getError()!==gl.NO_ERROR)throw Error('Palace upload failed');
+      }else{
+        architecture.forEach((image,i)=>{
+          gl.activeTexture(gl.TEXTURE0+i*2);gl.bindTexture(gl.TEXTURE_2D,image);
+        });
+      }
+    }
+    function restoreActors(){
+      for(let i=0;i<2;i++){
+        gl.activeTexture(gl.TEXTURE0+i*2);
+        gl.bindTexture(gl.TEXTURE_2D,active.get(slots[i])[0]);
+      }
+    }
     let layers=[],W=0,H=0,previousKey='',at=-Infinity,step=0,skyDraws=0;
     function atmosphere(f,center,height){
-      const {a,b,sky,progress,flow}=f;
+      const {a,b,sky,progress,flow,palace}=f;
       const sw=canvas.width,sh=canvas.height;
       const native=prefs.quality>=3;
       const scale=native?1:Math.min(1,Math.sqrt((prefs.quality===1?720000:1920000)/(sw*sh)));
       const w=Math.round(sw*scale)||1,h=Math.round(sh*scale)||1;
       // No buffer pair when the scene is stationary or each sample is shown once.
-      const paired=!prefs.still&&prefs.quality!==4&&prefs.cloud>0&&limit>24;
+      const paired=!(roomTime<1)&&!prefs.still&&prefs.quality!==4&&prefs.cloud>0&&limit>24;
       const size=paired?2:1;
       if(w!==W||h!==H||layers.length!==size){
         W=w;H=h;layers.forEach(t=>gl.deleteTexture(t));
@@ -100,11 +142,12 @@
         previousKey='';at=-Infinity;
       }
       const key=paired?[revision,center,sw/sh,a.key,b.key].join('/'):
-        [center,sw/sh,sky[0],sky[1],sky[2],sky[3],lerp(a.flags[0],b.flags[0],progress),lerp(a.flags[1],b.flags[1],progress)].join('/');
+        [center,sw/sh,palace,sky[0],sky[1],sky[2],sky[3],lerp(a.flags[0],b.flags[0],progress),lerp(a.flags[1],b.flags[1],progress)].join('/');
       const speed=prefs.speed*prefs.cloud;
       let changed=false;
       function write(texture,t){
         if(!changed){
+          if(palace>0)useHall();
           gl.useProgram(cloud.handle);
           gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
           gl.viewport(0,0,w,h);
@@ -120,6 +163,7 @@
         gl.uniform3f(cloud.Sky,light[0],light[1],light[2]);gl.uniform1f(cloud.Dark,light[3]);
         gl.uniform1f(cloud.Mix,inbound&&ahead?ease(clamp(blend+advance()*ahead)):progress);
         gl.uniform1f(cloud.CloudTime,t);
+        gl.uniform1f(cloud.Palace,palace);
         gl.drawArrays(gl.TRIANGLES,0,3);skyDraws++;
       }
       // Integrate the light schedule to the next sample. Reversals and
@@ -139,6 +183,7 @@
         phase=clamp((flow-at)/step);
       }
       if(changed){
+        if(palace>0)restoreActors();
         gl.bindFramebuffer(gl.FRAMEBUFFER,null);
         gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,layers[0]);
         gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,layers[1]||layers[0]);
@@ -148,13 +193,27 @@
     return {
       mode:'webgl',maxScreen,
       get stats(){return {skyDraws,skySize:[W,H],buffers:layers.length,portraits:active.size};},
+      stage(entry){
+        // This method runs in a browser idle callback, between complete draws.
+        // Use the second pair of texture units temporarily, then restore it.
+        if(paused()||entry.key!==otherPose()||!current||inbound||pending||
+          active.size!==1||active.has(entry.key)||!active.has(current.key))return;
+        const pair=[tex(2,entry.rgb),tex(3,entry.mask)];
+        if(gl.getError()===gl.NO_ERROR)active.set(entry.key,pair);
+        else pair.forEach(t=>gl.deleteTexture(t));
+        slots[1]='';bind(current,1);
+      },
       draw(f){
         const {a,b,t,pointer,sky,progress,glasses}=f;
+        const standby=a===b?otherPose():'';
         for(const [key,textures] of active){
-          if(key===a.key||key===b.key)continue;
+          if(key===a.key||key===b.key||key===standby)continue;
           textures.forEach(h=>gl.deleteTexture(h));active.delete(key);
         }
-        bind(a,0);bind(b,1);
+        const moving=a.flags[0]!==b.flags[0]&&poseMode==='arc';
+        const reverse=moving&&a.flags[0]===1;
+        const source=reverse?b:a,target=reverse?a:b,k=reverse?1-progress:progress;
+        bind(source,0);bind(target,1);
         const w=canvas.width,h=canvas.height;
         const [center,height]=placement(w/h);
         const phase=atmosphere(f,center,height);
@@ -164,17 +223,22 @@
         gl.uniform1f(u.Time,t);gl.uniform1f(u.Motion,1);
         gl.uniform1f(u.Hair,prefs.hair);gl.uniform1f(u.Fog,prefs.fog);
         gl.uniform1f(u.Dust,+prefs.dust);gl.uniform1f(u.Glasses,glasses);
-        gl.uniform1f(u.Mix,progress);gl.uniform1f(u.Dark,sky[3]);
+        gl.uniform1f(u.Rig,+moving);gl.uniform1f(u.Mix,k);gl.uniform1f(u.Dark,sky[3]);
         gl.uniform3f(u.Sky,sky[0],sky[1],sky[2]);gl.uniform3fv(u.Pointer,pointer);
-        gl.uniform3fv(u.A,a.flags);gl.uniform3fv(u.B,b.flags);
+        gl.uniform3fv(u.A,source.flags);gl.uniform3fv(u.B,target.flags);
         gl.uniform2f(u.Placement,center,height);
         gl.uniform1f(u.CloudTime,f.flow);gl.uniform1f(u.Phase,phase);
-        const k=t%18.7-7;
-        gl.uniform1f(u.Ear,prefs.ears&&Math.abs(k)<.93?Math.sin(k*24)*Math.exp(-k*k*14):0);
+        gl.uniform2fv(u.Ears,f.ears);
+        gl.uniform2f(u.Shadow,shadowIndex(),prefs.shadowstrength*.01);
         gl.uniform1f(u.Skirt,prefs.skirt);gl.uniform1f(u.Front,+prefs.front);
         const L=prefs.light*.01,K=prefs.warmth*.002;
         gl.uniform3f(u.Grade,L*(1+K),L,L*(1-K));
-        gl.drawArrays(gl.TRIANGLES,0,3);
+        if(!warmed){
+          gl.viewport(0,0,1,1);drawRig(0,u,center,height,w/h);
+          gl.viewport(0,0,w,h);warmed=true;
+        }
+        if(moving)drawRig(k,u,center,height,w/h);
+        else gl.drawArrays(gl.TRIANGLES,0,3);
       }
     };
   }
@@ -188,7 +252,7 @@
   // the matte only on first use, keeping the colour on partially covered hair.
   function cutout(entry){
     if(entry.cut)return entry.cut;
-    const w=entry.rgb.naturalWidth,h=entry.rgb.naturalHeight;
+    const w=entry.rgb.width,h=entry.rgb.height;
     const ctx=layer(w,h);ctx.drawImage(entry.mask,0,0);
     const mask=ctx.getImageData(0,0,w,h).data;
     ctx.drawImage(entry.rgb,0,0);
@@ -232,28 +296,28 @@
     const veil=[[250,245,255],[255,203,178],[184,203,255],[158,170,203],[211,137,131],[121,149,204]];
     const palette=(colors,s)=>'rgb('+[0,1,2].map(k=>Math.round(
       s.slice(0,3).reduce((v,w,i)=>v+w*lerp(colors[i][k],colors[i+3][k],s[3]),0))).join(',')+')';
-    function details(f,entry,x,y,H){
+    function details(f,entry,x,y,H,dest=ctx){
       const [knee,white]=entry.flags, tex=cutout(entry);
       const pts=knee?[[506,376],[608,338]]:[[498,344.6],[584.2,310.5]];
       const [px,py,strength]=f.pointer;
       const dx=(px*canvas.width-x)/H-.375,dy=(py*canvas.height-y)/H-(knee?.246:.226);
       const gain=strength/Math.hypot(.26,dx,dy);
       if(strength>.001)for(const [vx,vy] of pts){
-        ctx.save();ctx.beginPath();ctx.ellipse(vx,vy,18,8,-.19,0,Math.PI*2);ctx.clip();
-        ctx.drawImage(tex,vx-24,vy-14,48,28,vx-24+dx*4.3*gain,vy-14+dy*2.2*gain,48,28);
-        ctx.restore();
+        dest.save();dest.beginPath();dest.ellipse(vx,vy,18,8,-.19,0,Math.PI*2);dest.clip();
+        dest.drawImage(tex,vx-24,vy-14,48,28,vx-24+dx*4.3*gain,vy-14+dy*2.2*gain,48,28);
+        dest.restore();
       }
       if(f.glasses>.001){
-        ctx.save();ctx.globalAlpha*=f.glasses;
-        ctx.translate((pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2);
-        ctx.rotate(-.36);ctx.scale(knee?1.084:.926,knee?1.084:.926);
-        ctx.lineWidth=2.5;
-        ctx.strokeStyle=white?'#4b355b':'#d8b297';ctx.fillStyle='rgba(218,224,250,.066)';
+        dest.save();dest.globalAlpha*=f.glasses;
+        dest.translate((pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2);
+        dest.rotate(-.36);dest.scale(knee?1.084:.926,knee?1.084:.926);
+        dest.lineWidth=2.5;
+        dest.strokeStyle=white?'#4b355b':'#d8b297';dest.fillStyle='rgba(218,224,250,.066)';
         for(const [a,r] of [[-56,40],[46.5,46.8]]){
-          ctx.beginPath();ctx.ellipse(a,6,r,32,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+          dest.beginPath();dest.ellipse(a,6,r,32,0,0,Math.PI*2);dest.fill();dest.stroke();
         }
-        ctx.beginPath();ctx.moveTo(-17,5);ctx.quadraticCurveTo(-8,-2,0,5);
-        ctx.moveTo(92,0);ctx.lineTo(117,10);ctx.stroke();ctx.restore();
+        dest.beginPath();dest.moveTo(-17,5);dest.quadraticCurveTo(-8,-2,0,5);
+        dest.moveTo(92,0);dest.lineTo(117,10);dest.stroke();dest.restore();
       }
     }
     let material,patchPixels;
@@ -294,7 +358,7 @@
       const y=canvas.height*.501-H*.5+(1-knee)*(.00593*Math.sin(.712*t+.9)+.00128*Math.sin(.343*t-.28))*H;
       ctx.save();ctx.globalAlpha=opacity;
       ctx.translate(x,y);ctx.scale(H/1448,H/1448);
-      if(knee){
+      if(knee&&prefs.shadow==='natural'){
         patch(530,1340,548,43,'#1e182c',.48);
         floor.clearRect(0,0,1086,160);
         floor.save();floor.translate(0,160);floor.scale(1,-1);
@@ -304,7 +368,7 @@
         floor.globalCompositeOperation='destination-in';floor.fillStyle=fade;floor.fillRect(0,0,1086,160);
         floor.globalCompositeOperation='source-over';ctx.drawImage(floor.canvas,0,1341);
       }
-      ctx.drawImage(tex,0,0);details(f,entry,x,y,H);
+      window.MistCompat.ears(ctx,tex,knee,f.ears);details(f,entry,x,y,H);
       ctx.restore();
     }
     return {mode:'canvas2d',maxScreen:[4096,4096],draw(f){
@@ -320,17 +384,42 @@
         ctx.restore();
       }
       patch(c,.471*h,.491*h,.658*h,palette(center,f.sky),.73);
+      if(f.palace>0&&hall){
+        const scale=Math.max(w/hall[0].width,h/hall[0].height);
+        const W=hall[0].width*scale,H=hall[0].height*scale;
+        ctx.save();ctx.globalAlpha=f.palace;
+        ctx.drawImage(hall[0],(w-W)/2,(h-H)/2,W,H);
+        ctx.globalAlpha=f.palace*f.sky[3];ctx.drawImage(hall[1],(w-W)/2,(h-H)/2,W,H);ctx.restore();
+      }
+      if(['pool','glass','cast','echo'].includes(prefs.shadow)){
+        const strength=prefs.shadowstrength*.01;
+        patch(c,.5*h+.45*H,.4*H,.031*H,'#211b41',.38*strength);
+        if(prefs.shadow!=='pool'){
+          const tex=cutout(f.progress>.5?f.b:f.a);
+          ctx.save();ctx.globalAlpha=.20*strength;
+          ctx.translate(c,.5*h);ctx.scale(H/1448,H/1448);
+          if(prefs.shadow==='glass'){ctx.translate(0,698);ctx.scale(1,-.25);ctx.translate(0,665);}
+          else if(prefs.shadow==='cast'){ctx.transform(1,0,.35,.69,-82,221);ctx.filter='brightness(0) blur(6px)';}
+          else{ctx.translate(-47,18);ctx.filter='blur(10px)';}
+          ctx.drawImage(tex,-543,-724);ctx.restore();
+        }
+      }
       if(prefs.dust)for(let k=0;k<50;k++){
         const x=((k*.61803399)%1)*w+14*Math.sin(.39*f.t+k);
         const y=(((k*.2339-.025*f.t)%1+1)%1)*h;
         const r=h*(.0014+.0021*(k%5)/4);
         patch(x,y,r,r,tint,.49+.34*Math.sin(k+.64*f.t));
       }
-      if(f.progress>0 && f.a.flags[0]!==f.b.flags[0]){
+      if(f.a.flags[0]!==f.b.flags[0]&&poseMode==='arc'){
+        const air=f.a.flags[0]?f.b:f.a,rest=f.a.flags[0]?f.a:f.b;
+        const k=f.a.flags[0]?1-f.progress:f.progress;
+        if(prefs.shadow==='natural')patch(c,.5*h+.43*H,.39*H,.036*H,'#1e182c',.42*k);
+        window.MistCompat.animate(ctx,f,{entry:air,tex:cutout(air)},{entry:rest,tex:cutout(rest)},k,details,c-.375*H,.501*h-.5*H,H);
+      }else if(f.progress>0 && f.a.flags[0]!==f.b.flags[0]){
         const visible=ease(Math.abs(f.progress-.5)*2);
         patch(c,.51*h,.49*H,.65*H,tint,(1-visible)*.33*Math.min(1,prefs.fog));
         if(visible>0)drawFigure(f,f.progress<.5?f.a:f.b,visible,c,H);
-      }else if(f.progress>0 && f.a.flags[2]!==f.b.flags[2]){
+      }else if(f.progress>0 && f.a.flags[2]!==f.b.flags[2] && Math.max(f.a.flags[2],f.b.flags[2])<2){
         drawFigure(f,f.progress<.5?f.a:f.b,1,c,H,footwear(f));
       }else{
         drawFigure(f,f.a,1-ease(clamp((f.progress-.422)/.578)),c,H);
@@ -367,8 +456,27 @@
       img.src=uri;
     });
   }
+  // Automatic cycling keeps a matching pair warm and releases it on disable.
+  let prepare=0;
+  function otherPose(){
+    return prefs.posecycle&&!prefs.still?keyOf({...prefs,pose:prefs.pose==='float'?'kneel':'float'}):'';
+  }
   function retain(){
-    for(const k of cache.keys())if(k!==current?.key&&k!==inbound?.key&&k!==pending?.key&&k!==keyOf(prefs)&&!waiting.has(k))cache.delete(k);
+    const next=otherPose();
+    for(const k of cache.keys())if(k!==current?.key&&k!==inbound?.key&&k!==pending?.key&&k!==keyOf(prefs)&&k!==next&&!waiting.has(k))cache.delete(k);
+    if(!next||!current||pending||inbound||paused()||cache.has(next)||prepare)return;
+    prepare=setTimeout(()=>{
+      prepare=0;
+      const key=otherPose();
+      if(!key||paused()||pending||inbound||cache.has(key))return;
+      const prefetch=costume(key);
+      cache.set(key,prefetch);
+      prefetch.then(entry=>{
+        const stage=()=>renderer?.stage?.(entry);
+        if(window.requestIdleCallback)window.requestIdleCallback(stage,{timeout:1000});
+        else setTimeout(stage,70);
+      }).catch(()=>{if(cache.get(key)===prefetch)cache.delete(key)});
+    },630);
   }
   // Separate scripts let file:// and the embedded browser load only the
   // requested pair. No file fetch permissions or local server are required.
@@ -383,11 +491,46 @@
         else reject(Error('Missing portrait '+key));
       };
       waiting.set(key,finish);
-      tag.src='art/'+key+'.js';
+      tag.src=key.startsWith('extra/')?'extras/'+key.slice(6)+'.js':'art/'+key+'.js';
       tag.onerror=()=>finish(null);
       tag.onload=()=>{if(waiting.has(key))finish(null);};
       document.head.append(tag);
     });
+  }
+  const inFlight=new Map();
+  function assets(key){
+    if(!inFlight.has(key))inFlight.set(key,artwork(key).finally(()=>inFlight.delete(key)));
+    return inFlight.get(key);
+  }
+  async function costume(key){
+    const [pose,color,shoes,hair='loose']=key.split('-');
+    const art=[pose,color,shoes==='heel'?'off':shoes].join('-');
+    const [base,sprite]=await Promise.all([assets(art),hair==='loose'?[]:assets('extra/'+(hair==='braids'?'braids':'pony'))]);
+    const flags=metadata(key);
+    const {rgb,mask}=await window.MistWardrobe.prepare(base.concat(sprite),{flags,hair,shoes},decode);
+    if(rgb.width!==1086||rgb.height!==1448||rgb.width!==mask.width||rgb.height!==mask.height)
+      throw Error('Invalid portrait dimensions for '+key);
+    return {key,rgb,mask,flags};
+  }
+  const shadowIndex=()=>['natural','pool','cast','echo','glass','off'].indexOf(prefs.shadow);
+  let hall=null,loadingHall=false,roomValue=0,roomFrom=0,roomTo=0,roomTime=1,roomSpan=3;
+  function chooseRoom(){
+    if(prefs.environment==='palace'&&!hall){
+      if(!loadingHall){
+        loadingHall=true;
+        assets('extra/palace').then(urls=>window.MistWardrobe.prepare(urls,null,decode)).then(frames=>{
+          hall=frames;chooseRoom();dirty=true;wake();
+        }).catch(e=>{console.warn(e);report('error','圣堂图稿载入失败，继续显示云雾。');})
+          .finally(()=>{loadingHall=false});
+      }
+      return;
+    }
+    const target=+(prefs.environment==='palace');
+    if(target===roomTo)return;
+    roomFrom=roomValue;roomTo=target;roomTime=0;
+    roomSpan=Math.max(.5,Math.min(6,prefs.transition)*Math.abs(roomTo-roomFrom));
+    if(!current||prefs.still){roomTime=1;roomValue=target;}
+    revision++;
   }
   async function select(){
     const id=++serial, key=keyOf(prefs);
@@ -395,11 +538,7 @@
       pending=null;retain();wake();return;
     }
     try{
-      if(!cache.has(key))cache.set(key,artwork(key).then(urls=>Promise.all(urls.map(decode))).then(([rgb,mask])=>{
-        if(!rgb.naturalWidth||rgb.naturalWidth!==mask.naturalWidth||rgb.naturalHeight!==mask.naturalHeight)
-          throw Error('Invalid portrait dimensions for '+key);
-        return {key,rgb,mask,flags:metadata(key)};
-      }));
+      if(!cache.has(key))cache.set(key,costume(key));
       const entry=await cache.get(key);
       if(id!==serial){retain();return;}
       pending=entry;
@@ -415,12 +554,12 @@
       }
     }
   }
-  let revision=0;
+  let revision=0,poseMode='arc';
   function advance(){
     const key=keyOf(prefs);
     if(key===inbound.key)return 1/span;
     if(key===current.key)return -1/span;
-    return (blend>.5?1:-1)/.39;
+    return (blend>.5?1:-1)/(inbound.flags[0]!==current.flags[0]?Math.max(1.25,span*.64):.47);
   }
   function settle(dt){
     const key=keyOf(prefs);
@@ -436,10 +575,18 @@
     if(!inbound&&pending&&pending.key===key){
       if(current.key!==pending.key){
         inbound=pending;
-        span=current.flags[1]!==inbound.flags[1]?prefs.transition:
-          current.flags[0]!==inbound.flags[0]?Math.min(2.4,prefs.transition):.84;
+        poseMode=prefs.posemode;
+        const changingPose=current.flags[0]!==inbound.flags[0];
+        span=changingPose?prefs.poseseconds:current.flags[1]!==inbound.flags[1]?prefs.transition:.84;
+        if(changingPose&&(poseMode==='cut'||prefs.still)){
+          current=inbound;inbound=null;blend=0;
+        }
       }
       pending=null;retain();
+    }
+    if(roomTime<1){
+      roomTime=prefs.still?1:clamp(roomTime+dt/roomSpan);
+      roomValue=lerp(roomFrom,roomTo,ease(roomTime));
     }
     if(colorTime<1){
       colorTime=clamp(colorTime+dt/colorSpan);
@@ -469,24 +616,53 @@
       ended=true;console.warn(err);report('error','未能初始化画布，请启用硬件加速后重试。');
     }
   }
-  function init(){
+  let initializing=false,poster=null,firstDraw=true;
+  // During a cold driver compile, show the selected character as soon as the
+  // artwork arrives. No network poster or unrelated look is substituted.
+  function firstFrame(){
+    if(!current||renderer||poster||!canvas.parentElement||ended)return;
+    const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
+    const [center,height]=placement(w/h),scale=Math.min(1,Math.sqrt(1900000/(w*h)));
+    const ctx=layer(Math.round(w*scale),Math.round(h*scale));
+    ctx.scale(scale,scale);
+    const dark=prefs.background==='dark';
+    const sky=ctx.createRadialGradient(w*center,h*.5,0,w*center,h*.5,h*.91);
+    sky.addColorStop(0,dark?'#47598c':'#fffaff');sky.addColorStop(1,dark?'#101832':'#c0c0d2');
+    ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+    if(prefs.environment==='palace'&&hall){
+      const image=hall[+dark],ratio=Math.max(w/image.width,h/image.height);
+      const W=image.width*ratio,H=image.height*ratio;
+      ctx.drawImage(image,(w-W)/2,(h-H)/2,W,H);
+    }
+    const H=h*height;
+    ctx.drawImage(cutout({...current}),w*center-H*.375,h*.501-H*.5,H*.75,H);
+    poster=ctx.canvas;poster.setAttribute('aria-hidden','true');
+    poster.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    canvas.after(poster);
+  }
+  async function init(){
+    initializing=true;
     try{
       const gl=canvas.getContext('webgl',{alpha:false,depth:false,stencil:false,antialias:false,
         premultipliedAlpha:false,preserveDrawingBuffer:false});
       if(!gl){fallback();return;}
-      renderer=gpuRenderer(gl);
       canvas.addEventListener('webglcontextlost',e=>{
         e.preventDefault();
-        if(renderer?.mode==='webgl')fallback();
+        if(renderer?.mode!=='canvas2d')fallback();
       },{once:true});
-      report('webgl');
-    }catch(error){fallback(error);}
+      const ready=await gpuRenderer(gl);
+      if(renderer?.mode==='canvas2d'||ended)return;
+      renderer=ready;dirtySize=dirty=true;
+      report('webgl');wake();
+    }catch(error){if(!renderer&&!ended)fallback(error);}
+    finally{initializing=false;}
   }
   function tick(now){
     request=0;
-    if(paused()||ended||!current)return;
-    if(!renderer)init();
-    if(!renderer||ended)return;
+    if(paused()||ended)return;
+    if(!renderer&&!initializing)init();
+    if(!current||ended)return;
+    if(!renderer){firstFrame();return;}
     const interval=1000/Math.min(limit,prefs.quality===1||renderer.mode==='canvas2d'?24:240);
     if(!dirty&&last&&now<last-.7){wake();return;}
     // Cap the catch-up after window dragging or shader compilation. Host pause
@@ -497,14 +673,19 @@
     last=(!last||dirty||now-last>=interval)?now+interval:last+interval;
     if(dirtySize)resize();
     dirty=false;
-    if(!prefs.still){elapsed+=dt*prefs.speed;flow+=dt*prefs.speed*prefs.cloud;}
+    if(!prefs.still){earClock+=dt;elapsed+=dt*prefs.speed;flow+=dt*prefs.speed*prefs.cloud;}
     settle(dt);
     const approach=(a,b,s)=>Math.abs(a-b)<.00017?b:lerp(a,b,1-Math.exp(-dt*s));
     glasses=approach(glasses,+prefs.glasses,14);
     const gaze=point[2]*+prefs.gaze;
     cursor=[approach(cursor[0],point[0],13),approach(cursor[1],point[1],13),approach(cursor[2],gaze,10)];
     try{
-      renderer.draw({a:current,b:inbound||current,t:elapsed,flow,progress:ease(blend),sky:color,pointer:cursor,glasses});
+      renderer.draw({a:current,b:inbound||current,t:elapsed,flow,progress:ease(blend),sky:color,pointer:cursor,glasses,palace:roomValue,ears:earAngles()});
+      if(firstDraw){
+        firstDraw=false;
+        if(poster){poster.remove();poster=null;}
+        window.dispatchEvent(new CustomEvent('mist-ready'));
+      }
       if(canvas.dataset.portrait!==current.key)canvas.dataset.portrait=current.key;
       const target=inbound?.key||'';
       if(canvas.dataset.transition!==target)canvas.dataset.transition=target;
@@ -513,20 +694,22 @@
       ended=true;console.warn(error);report('error','画面未能完成绘制，请尝试重新加载。');return;
     }
     const aiming=cursor[2]!==gaze||gaze&&(cursor[0]!==point[0]||cursor[1]!==point[1]);
-    if(!prefs.still||inbound||colorTime<1||aiming||glasses!==+prefs.glasses)wake();
+    if(!prefs.still||inbound||colorTime<1||roomTime<1||aiming||glasses!==+prefs.glasses)wake();
     else previous=last=0;
   }
   function update(patch={}){
     ++revision;
     const before=keyOf(prefs),quality=prefs.quality;
-    for(const [k,values] of Object.entries({pose:['float','kneel'],theme:['black','white'],shoes:['on','off'],
+    for(const [k,values] of Object.entries({environment:['clouds','palace'],haircut:['loose','pony','twin','braids'],shadow:['natural','pool','cast','echo','glass','off'],posemode:['arc','mist','cut'],pose:['float','kneel'],theme:['black','white'],shoes:['on','off','heel'],
       background:['bright','dark'],sky:['day','dusk','night']}))if(values.includes(patch[k]))prefs[k]=patch[k];
-    for(const k of ['glasses','dust','gaze','still','ears','front'])if(typeof patch[k]==='boolean')prefs[k]=patch[k];
-    for(const [k,bounds] of Object.entries({speed:[.3,1.5],hair:[0,1.5],fog:[0,1.5],transition:[1,40],quality:[1,4],skirt:[0,1.5],cloud:[0,2],pos:[20,80],zoom:[60,100],light:[65,120],warmth:[-50,50]}))
+    for(const k of ['glasses','dust','gaze','still','ears','earclick','front','posecycle'])if(typeof patch[k]==='boolean')prefs[k]=patch[k];
+    for(const [k,bounds] of Object.entries({shadowstrength:[0,160],poseseconds:[1,6],speed:[.3,1.5],hair:[0,1.5],fog:[0,1.5],transition:[1,40],quality:[1,4],skirt:[0,1.5],cloud:[0,2],pos:[20,80],zoom:[60,100],light:[65,120],warmth:[-50,50]}))
       if(Number.isFinite(+patch[k]))prefs[k]=clamp(+patch[k],...bounds);
     prefs.quality=Math.round(prefs.quality);
     if(quality!==prefs.quality)dirtySize=true;
+    chooseRoom();
     if(!configured||before!==keyOf(prefs))select();
+    else retain();
     configured=true;
     const light=lighting(prefs);
     if(light.some((v,i)=>v!==to[i])){
@@ -536,8 +719,39 @@
   }
   function playback(){
     if(request)cancelAnimationFrame(request);
+    if(!paused()&&current)retain();
     request=previous=last=0;dirty=true;wake();
   }
+  // Both ears hinge independently. The impulse clock ignores the wallpaper's
+  // speed setting so a tap always has the same immediate tactile response.
+  let earClock=0,tapped=[-10,-10];
+  function earAngles(){
+    if(prefs.still)return [0,0];
+    return [0,1].map(i=>{
+      const phase=(elapsed+(i?4.54:1.42))%(i?8.3:7.21);
+      const idle=prefs.ears?(.035*Math.sin(1.87*elapsed+.8+3*i)+.013*Math.sin(3.67*elapsed+2*i)+
+        .196*Math.sin(20*phase)*Math.exp(-5*phase)+.117*Math.sin(13.8*phase)*Math.exp(-3.5*phase)):0;
+      const bounce=(age)=>age<0||age>1.55?0:Math.sin(15.9*age)*Math.exp(-3.7*age);
+      const input=prefs.earclick?.56*bounce(earClock-tapped[i])+.14*bounce(earClock-tapped[1-i]-.105):0;
+      return clamp((i?1:-1)*(idle+input),-.47,.47);
+    });
+  }
+  function touchEar(e){
+    if(!current||paused()||!prefs.earclick||prefs.still||e.button>0)return;
+    if(e.target?.closest?.('#controls, #story'))return;
+    const rect=canvas.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const [center,scale]=placement(rect.width/rect.height);
+    const q=lerp(current.flags[0],inbound?.flags[0]??current.flags[0],ease(blend));
+    const x=543+1448*((e.clientX-rect.left)-center*rect.width)/(scale*rect.height);
+    const y=724+1448*((e.clientY-rect.top)-.501*rect.height)/(scale*rect.height);
+    const side=x>515?1:0;
+    const dx=x-(side?625+42*q:405-6*q),dy=y-(side?103-2*q:175-12*q);
+    if(Math.hypot(dx/96,dy/95)>1)return;
+    tapped[side]=earClock;dirty=true;wake();
+    window.dispatchEvent(new CustomEvent('mist-ear',{detail:{side,x:e.clientX,y:e.clientY}}));
+  }
+  window.addEventListener('PointerEvent' in window?'pointerdown':'mousedown',touchEar,{passive:true});
   function pointer(e){
     if(!prefs.gaze)return;
     const rect=canvas.getBoundingClientRect();
@@ -558,7 +772,7 @@
     pause(value){hostPause=!!value;playback();},
     fps(n){if(Number.isFinite(+n))limit=+n>0?clamp(+n,1,240):60;last=0;wake();},
     get state(){return {...prefs,renderer:renderer?.mode||'loading',portrait:current?.key,next:inbound?.key,
-      progress:ease(blend),time:elapsed,flow,stats:renderer?.stats,paused:paused(),cursor:cursor.slice(),glasses,brightness:prefs.light,light:color.slice()};}
+      progress:ease(blend),palace:roomValue,earAngles:earAngles(),time:elapsed,flow,stats:renderer?.stats,paused:paused(),cursor:cursor.slice(),glasses,brightness:prefs.light,light:color.slice()};}
   });
   // Let the schedule choose the first image before decoding any artwork.
   requestAnimationFrame(()=>{if(!configured)update();});
