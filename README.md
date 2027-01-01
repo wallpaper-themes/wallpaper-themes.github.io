@@ -2,7 +2,7 @@
 
 [**打开预览站**](https://wallpaper-themes.github.io/) · [15 FPS](https://wallpaper-themes.github.io/?fps=15) · [30 FPS](https://wallpaper-themes.github.io/?fps=30) · [60 FPS](https://wallpaper-themes.github.io/?fps=60) · [120 FPS](https://wallpaper-themes.github.io/?fps=120) · [轻量特效](https://wallpaper-themes.github.io/?preset=light&fps=120)
 
-**[浮光未落 · 光影之间](https://wallpaper-themes.github.io/fuguang-weiluo/)**　[圣堂试映](https://wallpaper-themes.github.io/fuguang-weiluo/?showcase=hall) · [黑裙银昼](https://wallpaper-themes.github.io/fuguang-weiluo/?theme=black) · [白裙月夜](https://wallpaper-themes.github.io/fuguang-weiluo/?theme=white)　点点猫耳，翻开《浮光手记》。在云海与圣堂之间，试试 8 款时钟和 8 种频谱。
+**[浮光未落 · 光影之间](https://wallpaper-themes.github.io/fuguang-weiluo/)**　[三景试映](https://wallpaper-themes.github.io/fuguang-weiluo/?showcase=journey) · [苔痕晨光](https://wallpaper-themes.github.io/fuguang-weiluo/?theme=white&pose=kneel&shoes=heel&haircut=loose&environment=ruins&background=bright&mode=day&shadow=natural&clock=off&spectrum=off&lore=off&posecycle=off) · [黑裙银昼](https://wallpaper-themes.github.io/fuguang-weiluo/?theme=black) · [白裙月夜](https://wallpaper-themes.github.io/fuguang-weiluo/?theme=white)　穿过云海，落入圣堂。玫瑰窗在战火中碎裂，时光倒流，碎片沿原路归位。
 
 选择作品可打开网页预览。需要安装时，可从工坊进入已发布的作品。私有版本和源码指向[私有总库](https://github.com/wallpaper-themes/wallpaper-themes)，需要相应权限。工坊栏标注已核实的版本号和原条目 ID，更新记录以 Steam 页面为准。
 
@@ -37,7 +37,7 @@
 | [暗黑童话诗集 · P1](https://wallpaper-themes.github.io/dark-fairy-tale-p1/) · [轻量](https://wallpaper-themes.github.io/dark-fairy-tale-p1/?preset=light&fps=120) | 1920×1080 | 10 张 4K 画面，按需轮映 | [3867637141](https://steamcommunity.com/sharedfiles/filedetails/?id=3867637141) | [v1.2](https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/dark-fairy-tale-p1-v1.2) · [源码](https://github.com/wallpaper-themes/wallpaper-themes/tree/dark-fairy-tale-p1) |
 | [Carbon · Live2D 星空棱镜](https://wallpaper-themes.github.io/live2d-40s-1080p/) · [轻量](https://wallpaper-themes.github.io/live2d-40s-1080p/?preset=light&fps=120) | 1920×1080 | 1080p 封面与 40 秒 1080p30 循环 | — | [v1.2](https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/live2d-40s-1080p-v1.2) · [源码](https://github.com/wallpaper-themes/wallpaper-themes/tree/live2d-40s-1080p) |
 | [普瑞赛斯 · 永恒的共犯](https://wallpaper-themes.github.io/priestess-eternal-accomplice/) | Steam 工坊封面 | 轨道晨光 · 双档 60 帧与纯静态图 | [3867612411](https://steamcommunity.com/sharedfiles/filedetails/?id=3867612411) | [v1.0.0](https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/priestess-eternal-accomplice-v1.0.0) · [源码](https://github.com/wallpaper-themes/wallpaper-themes/tree/priestess-eternal-accomplice) |
-| [浮光未落 · 光影之间](https://wallpaper-themes.github.io/fuguang-weiluo/) | 黑裙与白裙 · 1086×1448 立绘 | 48 种人物搭配、双向起落、圣堂与云海、猫耳互动 | 暂未发布 | [v2.0.0](https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/fuguang-weiluo-v2.0.0) · [源码](https://github.com/wallpaper-themes/wallpaper-themes/tree/fuguang-weiluo) |
+| [浮光未落 · 光影之间](https://wallpaper-themes.github.io/fuguang-weiluo/) | 黑裙与白裙 · 1086×1448 立绘 | 三景轮播、48 种搭配、8 款时钟与 4 种频谱 | 暂未发布 | [v3.0.0](https://github.com/wallpaper-themes/wallpaper-themes/releases/tag/fuguang-weiluo-v3.0.0) · [源码](https://github.com/wallpaper-themes/wallpaper-themes/tree/fuguang-weiluo) |
 
 ## 本地复测
 
