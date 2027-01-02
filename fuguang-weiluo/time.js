@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const defaults = Object.freeze({
-    "haircut":"loose","environment":"clouds",scenecycle:false,sceneseconds:5,scenehold:28,scenepose:true,"shadow":"natural","loremode":"verse","lorechapter":"linked","lorebox":"vellum","lorepos":"auto","earclick":true,"lore":true,"shadowstrength":100,"loreopacity":92,"loredelay":16,"loretext":"等我把今晚的星星数完，就把最亮的那一颗寄给你。",
+    "haircut":"loose","environment":"clouds",scenecycle:false,sceneseconds:5,scenehold:28,scenepose:true,"shadow":"natural","loremode":"verse","lorechapter":"linked","lorebox":"vellum","lorepos":"auto","earclick":true,"lore":true,"shadowstrength":100,"loreopacity":92,"loredelay":16,"loretext":"光向右移了一寸，石缝里的白花也开了。别急着赶路，这间礼拜堂替你留着晚安。",
     "clockstyle":"legend","spectrumstyle":"dust","clockside":"auto","posemode":"arc","clockdate":true,"eastern":false,"posecycle":false,"clockscale":100,"spectrumgain":100,"poseseconds":3,"posehold":45,
     pose:'float', shoes:'on', gaze:false, glasses:false,
     theme:'auto', blacktime:'07:00', whitetime:'19:00',
@@ -13,10 +13,10 @@
   });
   const labels = {
     haircut:{"loose":"原版长发","braids":"星结双辫","pony":"缎带高马尾","twin":"卷发双马尾"},
-    environment:{"clouds":"朦胧云海","palace":"星辉圣堂","ruins":"苔痕废墟"},
+    environment:{"clouds":"朦胧云海","palace":"圣咏圣堂","ruins":"灰烬圣堂"},
     shadow:{"natural":"原版 · 落地","pool":"柔和浅影","cast":"斜光投影","echo":"幽蓝叠影","glass":"水镜倒影","off":"关闭"},
     loremode:{"verse":"单句","chapter":"章节","preface":"卷首语","custom":"自定义"},
-    lorechapter:{"linked":"随景","dawn":"晨雾","dusk":"暮钟","night":"月色","hall":"圣堂","ashes":"遗迹","poem":"十四行诗"},
+    lorechapter:{"linked":"随景","dawn":"晨雾","dusk":"暮钟","night":"月色","hall":"圣咏","ashes":"灰烬","poem":"十四行诗"},
     lorebox:{"vellum":"雾面","ink":"墨晶","bare":"无底衬"},
     lorepos:{"auto":"自动","left":"左侧","right":"右侧"},
 

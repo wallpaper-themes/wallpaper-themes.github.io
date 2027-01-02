@@ -195,7 +195,7 @@
       bright:'人物换色时仍保留亮雾。',dark:'人物换色时仍保留暗雾。'
     }[prefs.background];
     $('poseLabel').textContent=activePose()==='float'?'跪坐':'悬空';
-    $('placeLabel').textContent={palace:'圣堂',ruins:'废墟',clouds:'云海'}[rooms[visibleRoom]];
+    $('placeLabel').textContent={palace:'圣堂',ruins:'灰烬',clouds:'云海'}[rooms[visibleRoom]];
     $('room-motion').hidden=prefs.still;
     $('row-scenehold').hidden=!prefs.scenecycle;
     $('row-scenepose').hidden=!prefs.scenecycle;
