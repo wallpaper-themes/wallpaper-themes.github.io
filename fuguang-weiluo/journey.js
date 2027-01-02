@@ -106,8 +106,8 @@
       ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.clip();pair(ruins);ctx.restore();
       if(ash<1){
         const glow=ctx.createRadialGradient(cx,cy,Math.max(0,r-.16*H),cx,cy,r+.16*H);
-        glow.addColorStop(0,'#ff997000');glow.addColorStop(.42,backwards>.5?'#94bbff80':'#ff652c9a');
-        glow.addColorStop(.50,'#fff5d6ed');glow.addColorStop(.6,backwards>.5?'#9aaeff6d':'#ffbc434c');glow.addColorStop(1,'#ffbb9900');
+        glow.addColorStop(0,'#ffeed600');glow.addColorStop(.42,backwards>.5?'#94bbff80':'#f5c97a9a');
+        glow.addColorStop(.50,'#fff8e6ed');glow.addColorStop(.6,backwards>.5?'#9aaeff6d':'#d8c2ff55');glow.addColorStop(1,'#d8c2ff00');
         ctx.fillStyle=glow;ctx.globalAlpha*=Math.min(1,ash*7,(1-ash)*7);ctx.fillRect(0,0,w,h);
       }
     }

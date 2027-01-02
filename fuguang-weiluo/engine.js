@@ -53,7 +53,7 @@
       }
       if(!gl.getProgramParameter(handle,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(handle));
       gl.useProgram(handle);
-      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase Rig NearLeg FarLeg Pass Shadow Ears'.split(' '))
+      for(const name of 'Resolution Time Motion Hair Fog Dust Glasses Dark Sky Pointer A B Mix Placement Ear Front CloudTime Skirt Grade Phase Rig NearLeg FarLeg Pass Shadow Ears HairStyle'.split(' '))
         u[name]=gl.getUniformLocation(handle,'u'+name);
       ['Image0','Mask0','Image1','Mask1','Noise','Back0','Back1','Pieces'].forEach((name,i)=>{
         const loc=gl.getUniformLocation(handle,'u'+name);
@@ -263,6 +263,7 @@
         gl.uniform2fv(u.Ears,f.ears);gl.uniform4fv(u.Pass,f.room.values);
         gl.uniform2f(u.Shadow,shadowIndex(),prefs.shadowstrength*.01);
         gl.uniform1f(u.Skirt,prefs.skirt);gl.uniform1f(u.Front,+prefs.front);
+        gl.uniform2f(u.HairStyle,source.style||0,target.style||0);
         const L=prefs.light*.01,K=prefs.warmth*.002;
         gl.uniform3f(u.Grade,L*(1+K),L,L*(1-K));
         if(!warmed){
@@ -531,12 +532,15 @@
   async function costume(key){
     const [pose,color,shoes,hair='loose']=key.split('-');
     const art=[pose,color,shoes==='heel'?'off':shoes].join('-');
-    const [base,sprite]=await Promise.all([assets(art),hair==='loose'?[]:assets('extra/'+(hair==='braids'?'braids':'pony'))]);
+    const [base,sprite]=await Promise.all([assets(art),hair==='loose'?[]:assets('extra/'+hair)]);
+    const hi=(pose==='kneel'?2:0)+(color==='white'?0:1),si=pose==='kneel'?5:4;
+    const urls=hair==='loose'?base:[base[0],base[1],sprite[hi],sprite[si]];
     const flags=metadata(key);
-    const {rgb,mask}=await window.MistWardrobe.prepare(base.concat(sprite),{flags,hair,shoes},decode);
+    const {rgb,mask}=await window.MistWardrobe.prepare(urls,{flags,hair,shoes},decode);
     if(rgb.width!==1086||rgb.height!==1448||rgb.width!==mask.width||rgb.height!==mask.height)
       throw Error('Invalid portrait dimensions for '+key);
-    return {key,rgb,mask,flags};
+    const style=Math.max(0,['loose','braids','pony','twin'].indexOf(hair));
+    return {key,rgb,mask,flags,style};
   }
   const shadowIndex=()=>['natural','pool','cast','echo','glass','off'].indexOf(prefs.shadow);
   let hall=null,ruins=null,roomRequest=0,bootRoom=null;

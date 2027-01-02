@@ -94,85 +94,64 @@
   }
   const sat=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>{const v=sat(x);return v*v*(3-2*v)};
-  function hairstyle(entry,style,sprite,mask){
-    const [k,w]=entry.flags,rows=k?952:837;
+  function hairstyle(entry,style,sprite,split,mask){
+    const [k,w]=entry.flags,rows=k?980:880;
     const outer=surface(width,rows,true);
-    tresses(outer,sprite,k,style);
-    const braid=style==='braids',pony=style==='pony';
+    outer.drawImage(sprite,0,0);
     const hair=outer.getImageData(0,0,width,rows),p=hair.data;
+    const spCtx=surface(width,rows,true);
+    spCtx.drawImage(split,0,0);
+    const sp=spCtx.getImageData(0,0,width,rows).data;
     const img=surface(width,height,true);
     img.drawImage(entry.rgb,0,0);
     const matte=mask.getImageData(0,0,width,rows),m=matte.data;
-    // The original drawing has two different matte colours. Work in premultiplied
-    // space to preserve the exact light through the tiny gaps between strands.
-    const region=surface(width,rows,true);
-    region.fillStyle='#fff';region.fill(silhouette(k));
-    const rough=region.getImageData(0,0,width,rows).data;
-    const fade=surface(width,rows,true);
-    fade.filter='blur(26px)';fade.drawImage(region.canvas,0,0);
-    const soft=fade.getImageData(0,0,width,rows).data;
-    fade.clearRect(0,0,width,rows);
-    fade.filter='blur(8px)';fade.drawImage(outer.canvas,-5,6);
-    const shadow=fade.getImageData(0,0,width,rows).data;
+    const shCtx=surface(width,rows,true);
+    shCtx.filter='blur(5px)';shCtx.drawImage(outer.canvas,0,4);
+    const sh=shCtx.getImageData(0,0,width,rows).data;
     const src=img.getImageData(0,0,width,rows),d=src.data;
-    const bg=new Float32Array(3),ink=new Float32Array(3);
+    const bg=new Float32Array(3);
+    const braid=style==='braids';
+    const ex=k?730:700,ey=k?235:210;
+    const lx=k?350:355,ly=k?565:535,rx=k?800:775,ry=k?500:460;
+    const cy=k?425:395,ey0=k?260:240,ey1=k?470:440;
     for(let y=0,i=0;y<rows;y++){
-      const level=y/(1+k*.145),haze=smooth((level-319)/412);
       const plate=smooth((y/height-.055)/.351);
       bg[0]=w?3:210+44*plate;bg[1]=w?2:208+43*plate;bg[2]=w?6:226+28*plate;
+      const eyeY=smooth((y-ey0)/18)*(1-smooth((y-ey1+18)/18));
+      const earY=((y-ey)/100)**2;
+      const chinY=((y-cy)/68)**2;
+      const bLY=((y-ly)/160)**2,bRY=((y-ry)/270)**2;
       for(let x=0;x<width;x++,i+=4){
         const A=m[i]/255,S=p[i+3]/255;
         if(!A&&!S)continue;
-        let core=rough[i+3]/255;
-        const fade=soft[i+3]/255;
-        // Feather the exposed lock below the far cheek, away from the lips.
-        if(k&&!braid&&x<485&&y>428&&y<550){
-          const loose=smooth((485-x)/47)*smooth((y-428)/47)*(1-smooth((y-507)/43));
-          core*=1.-loose*smooth((y-479+12*Math.sin(x*.173+y*.091))/61);
+        const F=sp[i]/255;
+        const eyeBox=eyeY*smooth((x-430)/18)*(1-smooth((x-642)/18));
+        const earTie=Math.exp(-(((x-ex)/70)**2)-earY)*.88;
+        let frontM=earTie;
+        if(braid){
+          const plait=Math.min(1,Math.exp(-(((x-lx)/118)**2)-bLY)+Math.exp(-(((x-rx)/160)**2)-bRY));
+          const chinKeep=1-Math.exp(-(((x-525)/88)**2)-chinY);
+          frontM=Math.max(earTie,Math.min(1,Math.max(sp[i+2]/255,plait))*chinKeep);
         }
-        const right=x>551;
-        const spread=right?x-695-30*k:429-x;
-        const outerLight=smooth((spread-95)/272);
-        // Keep the original undercoat and nape. Narrow, feathered underlayers
-        // disappear into the new silhouette behind the collar and the ears.
-        const falloff=1-smooth((spread-(right?63:29))/(right?133:100));
-        const bridge=sat(fade*2.1+.34*falloff*(1.-haze));
-        const veil=right?1-smooth((level-435)/201):1-smooth((level-328)/(k?159:133));
-        const bleed=braid?1:veil;
-        const protect=level<220?1-smooth((level-132)/88):0;
-        const F=Math.max(core,protect*falloff,fade*.81*bleed);
-        const B=braid?1:bleed*Math.max(bridge,(right||!pony?.83:.29)*falloff*(1-haze*.94));
-        const fore=A*F;
-        let sp=S*(1-fore);
-        if(!sp&&(F>.999||braid))continue;
-        const retain=F+(1-F)*(1-S)*B;
-        const a=sat(A*retain+sp);
-        const rim=.61*haze+.42*outerLight+.066*(1-S);
-        if(S){
-          if(w){
-            const tone=.909+.069*rim+.022*smooth((level-244)/231);
-            ink[0]=p[i]*tone;ink[1]=p[i+1]*tone;ink[2]=p[i+2]*(.952+.044*rim);
-          }else{
-            const v=(p[i]*.30+p[i+1]*.55+p[i+2]*.15)/255;
-            const gray=13+14*v+48*v**5+rim*(34+29*v)+16*(1-S);
-            ink[0]=gray*1.017;ink[1]=gray*.958;ink[2]=gray*1.126+8;
-          }
-        }
-        const cast=(1-F)*shadow[i+3]/255*(braid?.18:.095);
+        frontM*=(1-eyeBox);
+        const fgA=A*F;
+        const bA=S;
+        const mA=fgA+bA*(1-fgA);
+        const fA=S*frontM;
+        const outA=sat(fA+mA*(1-fA));
+        const cast=(braid?.22:.07)*(sh[i+3]/255)*frontM;
         for(let c=0;c<3;c++){
-          const original=Math.min(255*A,Math.max(0,d[i+c]-bg[c]*(1-A)))*retain*(1-cast);
-          d[i+c]=Math.round(sat((original+sp*ink[c]+bg[c]*(1-a))/255)*255);
+          const origC=Math.min(255*A,Math.max(0,d[i+c]-bg[c]*(1-A)));
+          const bC=S*p[i+c];
+          const mC=origC*F*(1-cast)+bC*(1-fgA);
+          const outC=fA*p[i+c]+mC*(1-fA);
+          d[i+c]=Math.round(sat((outC+bg[c]*(1-outA))/255)*255);
         }
-        m[i]=Math.round(a*255);
+        m[i]=Math.round(outA*255);
       }
     }
     img.putImageData(src,0,0);
-    // Flyaways belong to the coverage channel as well as the colour channel.
-    const threads=surface(width,rows,true);
-    fringe(threads,w,k,style);
-    const filaments=threads.getImageData(0,0,width,rows).data;
-    for(let i=0;i<filaments.length;i+=4)m[i]+=(255-m[i])*filaments[i+3]/255;
-    mask.putImageData(matte,0,0);img.drawImage(threads.canvas,0,0);
+    mask.putImageData(matte,0,0);
     return img;
   }
 
@@ -249,9 +228,9 @@
     }
     mask.putImageData(m,482,1040);
   }
-  function dress(entry,hair,shoes,sprite){
+  function dress(entry,hair,shoes,sprite,split){
     const mask=matte(entry.flags[0],entry.mask);
-    let image=sprite?hairstyle(entry,hair,sprite,mask):null;
+    let image=sprite&&split?hairstyle(entry,hair,sprite,split,mask):null;
     if(shoes==='heel'){
       if(!image){image=surface();image.drawImage(entry.rgb,0,0)}
       highheels(image,mask,entry);
@@ -276,8 +255,8 @@
         const {job,urls}=data;
         const frames=await Promise.all(urls.map(decode));
         if(!job){root.postMessage(frames,frames);return;}
-        const [base,matte,part]=frames;
-        const prepared=dress({rgb:base,mask:matte,flags:job.flags},job.hair,job.shoes,part);
+        const [base,matte,part,split]=frames;
+        const prepared=dress({rgb:base,mask:matte,flags:job.flags},job.hair,job.shoes,part,split);
         const rgb=prepared.rgb===base?base:prepared.rgb.transferToImageBitmap();
         const mask=prepared.mask.transferToImageBitmap();
         root.postMessage({rgb,mask},[rgb,mask]);
@@ -293,8 +272,8 @@
     const fallback=async()=>{
       const frames=await Promise.all(urls.map(decode));
       if(!job)return frames;
-      const [rgb,mask,part]=frames;
-      return dress({rgb,mask,flags:job.flags},job.hair,job.shoes,part);
+      const [rgb,mask,part,split]=frames;
+      return dress({rgb,mask,flags:job.flags},job.hair,job.shoes,part,split);
     };
     if(!background)return fallback();
     let url,thread,alarm;
